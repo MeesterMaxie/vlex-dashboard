@@ -1,0 +1,597 @@
+// Vlex dashboard test app: pages, detail sheets and actions over placeholder data.
+// shortcut: all data below is generated sample data; replace DATA section with API calls when the backend exists.
+{
+'use strict';
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (n, d = 0) => Number(n).toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const eur = (n, d) => '€ ' + nf(n, d ?? (Math.abs(n) >= 100 ? 0 : 2));
+const pct = n => (n >= 0 ? '+' : '−') + nf(Math.abs(n), 1) + '%';
+const sum = a => a.reduce((x, y) => x + y, 0);
+let seed = 20261203;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;      // seeded: same sample data every launch
+const pickW = (arr, wf) => { let r = rnd() * sum(arr.map(wf)); return arr.find(x => (r -= wf(x)) < 0) ?? arr[arr.length - 1]; };
+const time = t => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+const C = { lime: '#dcf57e', orange: '#ff7a2f', green: '#4fd39a', red: '#f0786a', blue: '#2b57e1', white: '#f4f2ef', purple: '#8c64b4', muted: '#a19b96' };
+
+const ICON = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chevR: '<path d="M9 6l6 6-6 6"/>', chevD: '<path d="M6 9l6 6 6-6"/>',
+  wifi: '<path d="M2 8.8a15 15 0 0120 0M5.5 12.5a10 10 0 0113 0M9 16a5 5 0 016 0M12 20h.01"/><path d="M3 3l18 18"/>',
+  box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
+  temp: '<path d="M14 14.8V4a2 2 0 10-4 0v10.8a4 4 0 104 0z"/>',
+  check: '<path d="M5 12l5 5L20 7"/>',
+  nav: '<path d="M3 11l18-8-8 18-2-8-8-2z"/>',
+  power: '<path d="M12 3v9M6.3 7a8 8 0 1011.4 0"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
+};
+const icon = (k, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+const smooth = p => p.reduce((d, [x, y], i) => {
+  if (!i) return `M${x} ${y}`;
+  const [x0, y0] = p[i - 2] || p[i - 1], [x1, y1] = p[i - 1], [x3, y3] = p[i + 1] || [x, y];
+  return d + ` C${x1 + (x - x0) / 6} ${y1 + (y - y0) / 6} ${x - (x3 - x1) / 6} ${y - (y3 - y1) / 6} ${x} ${y}`;
+}, '');
+const wave = (s, col) => `<svg class="wave" viewBox="0 0 58 22" aria-hidden="true"><path d="${smooth(Array.from({ length: 6 }, (_, i) => [1 + i * 11.2, 11 + Math.sin(i * 1.7 + s) * 8]))}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+
+/* ---------------- DATA (placeholder) ---------------- */
+const PRODUCTS = [
+  ['cc', 'CC', 'Coca-Cola 330ml', 'Soft drinks', 2.20, 16], ['cz', 'CZ', 'Coca-Cola Zero 330ml', 'Soft drinks', 2.20, 9],
+  ['fo', 'FO', 'Fanta Orange 330ml', 'Soft drinks', 2.20, 6], ['rb', 'RB', 'Red Bull 250ml', 'Soft drinks', 3.00, 7],
+  ['sn', 'SN', 'Snickers', 'Candy', 1.80, 11], ['tw', 'TW', 'Twix', 'Candy', 1.80, 6], ['mm', 'MM', "M&M's Peanut", 'Candy', 2.00, 4],
+  ['lp', 'LP', "Lay's Paprika", 'Snacks', 2.00, 10], ['dn', 'DN', 'Doritos Nacho', 'Snacks', 2.20, 6], ['po', 'PO', 'Pringles Original', 'Snacks', 2.50, 5],
+  ['sb', 'SB', 'Spa Blauw 500ml', 'Healthy', 1.50, 13], ['pb', 'PB', 'Protein bar', 'Healthy', 2.80, 4], ['aj', 'AJ', 'Apple juice 250ml', 'Healthy', 1.90, 3],
+].map(([id, ini, name, cat, price, w]) => ({ id, ini, name, cat, price, w }));
+const CAT = { 'Soft drinks': C.lime, Snacks: C.orange, Candy: C.white, Healthy: C.purple };
+const PW = sum(PRODUCTS.map(p => p.w));
+const P = id => PRODUCTS.find(p => p.id === id);
+
+const MACHINES = [
+  ['VX-01', 'Utrecht Centraal', 'Utrecht', 52.0894, 5.1100, 1.5, .8], ['VX-02', 'Jaarbeurs Hall 3', 'Utrecht', 52.0861, 5.1040, .9, .75],
+  ['VX-03', 'Amsterdam Sloterdijk', 'Amsterdam', 52.3890, 4.8380, 1.1, .7], ['VX-04', 'Basic-Fit A’dam Zuid', 'Amsterdam', 52.3390, 4.8730, 1.2, .72],
+  ['VX-05', 'Rotterdam Centraal', 'Rotterdam', 51.9244, 4.4690, 1.4, .78], ['VX-06', 'Markthal Rotterdam', 'Rotterdam', 51.9200, 4.4870, .8, .85],
+  ['VX-07', 'Erasmus Hall B', 'Rotterdam', 51.9170, 4.5260, 1.0, .18], ['VX-08', 'TU Delft Library', 'Delft', 52.0026, 4.3750, .7, .8],
+  ['VX-09', 'Office Park Hoofddorp', 'Hoofddorp', 52.3030, 4.6900, .4, .66], ['VX-10', 'Den Haag HS', 'Den Haag', 52.0700, 4.3240, .8, .74],
+  ['VX-11', 'Schiphol Plaza', 'Schiphol', 52.3090, 4.7620, 1.3, .7], ['VX-12', 'Leiden Hospital', 'Leiden', 52.1660, 4.4780, .9, .82],
+  ['VX-13', 'Eindhoven Strijp-S', 'Eindhoven', 51.4490, 5.4570, .6, .76], ['VX-14', 'Haarlem Station', 'Haarlem', 52.3880, 4.6380, .7, .9],
+].map(([id, name, city, lat, lng, w, fill]) => ({ id, name, city, lat, lng, w, fill, off: false, maint: false, issue: null, temp: 5 }));
+const M = id => MACHINES.find(m => m.id === id);
+const MW = sum(MACHINES.map(m => m.w));
+Object.assign(M('VX-09'), { off: true, since: '2h ago' });
+Object.assign(M('VX-11'), { issue: 'cooling', temp: 9 });
+Object.assign(M('VX-13'), { maint: true });
+
+const CAP = 8;
+MACHINES.forEach((m, mi) => {
+  m.slots = Array.from({ length: 30 }, (_, i) => ({ p: PRODUCTS[(i * 7 + mi * 3) % PRODUCTS.length], qty: Math.max(0, Math.min(CAP, Math.round(CAP * (m.fill + (rnd() - .5) * .6)))) }));
+});
+const stock = m => sum(m.slots.map(s => s.qty)) / (m.slots.length * CAP);
+const empty = m => m.slots.filter(s => s.qty === 0).length;
+const needs = m => m.slots.filter(s => s.qty < CAP / 2);
+const status = m => m.off ? 'off' : m.maint ? 'maint' : m.issue ? 'issue' : stock(m) < .35 ? 'low' : 'ok';
+const ST = { ok: ['Online', C.green], low: ['Refill soon', C.orange], issue: ['Cooling issue', C.orange], off: ['Offline', C.red], maint: ['Maintenance', C.muted] };
+const RANK = { off: 4, issue: 3, low: 2, maint: 1, ok: 0 };
+const online = () => MACHINES.filter(m => !m.off && !m.maint).length;
+
+const alerts = () => MACHINES.flatMap(m => {
+  const a = [];
+  if (m.off) a.push({ m, k: 0, icon: 'wifi', col: C.red, title: `${m.id} is offline`, sub: `${m.name} · ${m.since}`, btn: 'Check', act: `machine:${m.id}` });
+  if (m.issue === 'cooling') a.push({ m, k: 1, icon: 'temp', col: C.orange, title: `${m.id} is too warm`, sub: `${m.name} · ${m.temp} °C`, btn: 'Check', act: `machine:${m.id}` });
+  if (!m.off && !m.maint && stock(m) < .35) a.push({ m, k: 2, icon: 'box', col: C.orange, title: `${m.id} needs a refill`, sub: `${m.name} · ${empty(m)} slots empty`, btn: 'Plan', act: `refill:${m.id}` });
+  return a;
+}).sort((a, b) => a.k - b.k);
+
+const PER = {
+  today: { label: 'Today', eyebrow: 'Revenue today', vs: 'vs yesterday', unit: 'hour', cur: 'Today', prev: 'Yesterday', basket: 2.46 },
+  week: { label: 'Week', eyebrow: 'Revenue this week', vs: 'vs last week', unit: 'day', cur: 'This week', prev: 'Last week', basket: 2.50 },
+  month: { label: 'Month', eyebrow: 'Revenue this month', vs: 'vs last month', unit: 'day', cur: 'This month', prev: 'Last month', basket: 2.53 },
+  year: { label: 'Year', eyebrow: 'Revenue this year', vs: 'vs last year', unit: 'month', cur: 'This year', prev: 'Last year', basket: 2.48 },
+};
+const HOURS = [4, 9, 18, 26, 22, 30, 41, 64, 52, 33, 28, 36, 47, 39, 24, 15, 8];   // 06:00 … 22:00
+const jit = (a, k) => a.map(v => Math.round(v * (1 - k + 2 * k * rnd())));
+const SERIES = (() => {
+  const day = 690, hourly = HOURS.map(h => h / sum(HOURS) * day);
+  const m30 = Array.from({ length: 30 }, (_, i) => day * ([5, 6].includes(i % 7) ? .82 : 1.05));
+  const yr = [.82, .85, .95, 1, 1.05, 1.1, .9, .88, 1.08, 1.1, 1.06, 1.12].map(f => f * day * 30.4);
+  return {
+    today: { labels: HOURS.map((_, i) => String(6 + i).padStart(2, '0')), now: jit(hourly, .12), prev: jit(hourly, .15) },
+    week: { labels: [...'MTWTFSS'], now: [612, 701, 655, 742, 838, 712, 566], prev: [580, 640, 690, 620, 720, 760, 483] },
+    month: { labels: m30.map((_, i) => String(i + 1)), now: jit(m30, .15), prev: jit(m30, .15) },
+    year: { labels: [...'JFMAMJJASOND'], now: jit(yr, .06), prev: jit(yr.map(v => v * .9), .06) },
+  };
+})();
+const T = p => {
+  const s = SERIES[p], rev = sum(s.now), prev = sum(s.prev), b = PER[p].basket;
+  return { rev, prev, change: (rev / prev - 1) * 100, sold: Math.round(rev / b), soldPrev: Math.round(prev / (b - .06)), basket: b, basketPrev: b - .06 };
+};
+const mRev = (m, p) => T(p).rev * m.w / MW;
+const pSold = (pr, p) => Math.round(T(p).sold * pr.w / PW);
+const PAY = [['Card', .55, C.white], ['Mobile pay', .28, C.blue], ['Coins', .17, C.orange]];
+MACHINES.forEach(m => { m.week = SERIES.week.now.map(v => v * m.w / MW * (.75 + .5 * rnd())); });
+
+const PAYS = [['Card', 55], ['Google Pay', 16], ['Apple Pay', 12], ['Coins', 17]];
+const makeSale = t => {
+  const m = pickW(MACHINES.filter(x => !x.off && !x.maint), x => x.w), p = pickW(PRODUCTS, x => x.w);
+  return { t, m, p, pay: pickW(PAYS, x => x[1])[0] };
+};
+const SALES = [];
+for (let t = Date.now() - 120e3, i = 0; i < 60; i++, t -= (1 + rnd() * 5) * 60e3) SALES.push(makeSale(t));
+const payGroup = pay => pay === 'Card' ? 'card' : pay === 'Coins' ? 'coins' : 'mobile';
+
+/* ---------------- state ---------------- */
+const loadPrefs = () => { try { return { offline: true, low: true, daily: false, ...JSON.parse(localStorage.getItem('vlex-prefs') || '{}') }; } catch { return { offline: true, low: true, daily: false }; } };
+const S = { tab: 'home', period: 'week', sort: 'pop', mview: 'list', mfilter: 'all', payf: 'all', salesN: 10, q: '', busy: {}, resolved: [], prefs: loadPrefs(), pick: {} };
+const stack = [];   // open bottom sheets (render functions), top = last
+
+/* ---------------- building blocks ---------------- */
+const seg = () => `<div class="seg glass" role="tablist" aria-label="Period">${Object.entries(PER).map(([k, v]) =>
+  `<button role="tab" aria-selected="${k === S.period}" class="${k === S.period ? 'on' : ''}" data-act="period:${k}">${v.label}</button>`).join('')}</div>`;
+const delta = n => `<span class="delta ${n < 0 ? 'neg' : ''}">${pct(n)}</span>`;
+const dot = m => `<span class="status" style="--c:${ST[status(m)][1]}" aria-label="${ST[status(m)][0]}"></span>`;
+const stockBar = m => { const lvl = Math.round(stock(m) * 10), col = ST[status(m)][1] === C.green ? C.lime : ST[status(m)][1];
+  return `<div class="stock" aria-label="Stock ${Math.round(stock(m) * 100)}%">${Array.from({ length: 10 }, (_, i) => `<span style="${i < lvl ? 'background:' + col : ''}"></span>`).join('')}</div>`; };
+const pageHead = (title, sub) => `<header class="page"><div><h1 class="display">${title}</h1><p class="muted">${sub}</p></div>
+  <button class="icon-btn ml-auto" data-act="search" aria-label="Search">${icon('search', 1.8)}</button><button class="avatar" data-act="profile" aria-label="Profile">MK</button></header>`;
+const machineRow = (m, right) => `<button class="row" data-act="machine:${m.id}">
+  <div class="thumb">${dot(m)}</div>
+  <div><div class="name">${esc(m.name)}</div><div class="facts"><span>${m.id} · ${ST[status(m)][0]}</span></div>${stockBar(m)}</div>
+  <div class="num">${right ?? `${eur(mRev(m, S.period))}<small>${PER[S.period].cur.toLowerCase()}</small>`}</div></button>`;
+const productRow = (p, i) => `<button class="row" data-act="product:${p.id}">
+  <div class="thumb">${p.ini}</div>
+  <div><div class="name">${esc(p.name)}</div><div class="facts"><span><i style="background:var(--lime)"></i>${nf(pSold(p, S.period))} sold</span><span><i style="background:var(--green)"></i>${eur(pSold(p, S.period) * p.price, 0)}</span></div></div>
+  ${wave(i * 1.3, i ? C.white : C.lime)}</button>`;
+const saleRow = s => `<div class="row"><div class="thumb">${s.p.ini}</div>
+  <div><div class="name">${esc(s.p.name)}</div><div class="facts"><span>${s.m.id} · ${time(s.t)} · ${s.pay}</span></div></div>
+  <div class="num">${eur(s.p.price, 2)}</div></div>`;
+const alertRow = a => `<div class="alert"><span class="ic" style="background:color-mix(in srgb, ${a.col} 16%, transparent);color:${a.col}">${icon(a.icon)}</span>
+  <div><b>${a.title}</b><small>${esc(a.sub)}</small></div><button class="go" data-act="${a.act}">${a.btn}</button></div>`;
+const sortedProducts = () => [...PRODUCTS].sort(S.sort === 'name' ? (a, b) => a.name.localeCompare(b.name)
+  : S.sort === 'rev' ? (a, b) => pSold(b, S.period) * b.price - pSold(a, S.period) * a.price : (a, b) => pSold(b, S.period) - pSold(a, S.period));
+const SORTS = { pop: 'Popularity', rev: 'Revenue', name: 'Name A–Z' };
+
+function chart(s) {
+  const W = 320, H = 180, L = 30, n = s.now.length, all = [...s.now, ...s.prev];
+  let lo = Math.min(...all) * .9, hi = Math.max(...all) * 1.06;
+  const mag = 10 ** Math.floor(Math.log10((hi - lo) / 2)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(v => v >= (hi - lo) / 2);
+  lo = Math.floor(lo / step) * step; let top = lo + step; while (top < hi) top += step; hi = top;
+  const x = i => L + 8 + i * (W - L - 16) / (n - 1), y = v => 14 + (1 - (v - lo) / (hi - lo)) * (H - 40);
+  const k = s.now.indexOf(Math.max(...s.now)), tx = Math.min(W - 26, Math.max(L + 26, x(k)));
+  const fmt = v => v >= 1000 ? (v / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + 'k' : nf(v);
+  const show = i => n <= 12 || i % (n > 20 ? 7 : 4) === 0;
+  let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue, ${PER[S.period].cur.toLowerCase()} vs ${PER[S.period].prev.toLowerCase()}">
+    <defs><linearGradient id="pill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(255 255 255 / .28)"/><stop offset="1" stop-color="rgb(255 255 255 / .02)"/></linearGradient></defs>`;
+  for (let v = lo; v <= hi + 1e-9; v += step) out += `<text x="0" y="${y(v) + 4}" fill="#a19b96" font-size="10">${fmt(v)}</text>`;
+  out += `<rect x="${x(k) - 11}" y="${y(s.now[k]) - 6}" width="22" height="${H - 26 - y(s.now[k]) + 6}" rx="11" fill="url(#pill)"/>`;
+  out += `<path d="${smooth(s.prev.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/>`;
+  out += `<path d="${smooth(s.now.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="${C.blue}" stroke-width="2.4"/>`;
+  out += `<circle cx="${x(k)}" cy="${y(s.now[k])}" r="4.5" fill="${C.blue}" stroke="#060814" stroke-width="2"/>`;
+  out += `<rect x="${tx - 30}" y="${y(s.now[k]) - 34}" width="60" height="22" rx="11" fill="#04050c" stroke="rgb(255 255 255 / .15)"/>
+    <text x="${tx}" y="${y(s.now[k]) - 19}" font-size="11" font-weight="600" fill="#fff" text-anchor="middle">${eur(s.now[k], 0)}</text>`;
+  s.labels.forEach((d, i) => { if (show(i)) out += `<text x="${x(i)}" y="${H - 6}" fill="${i === k ? '#fff' : '#a19b96'}" font-size="11" text-anchor="middle">${d}</text>`; });
+  return out + '</svg>';
+}
+
+/* ---------------- pages ---------------- */
+function home() {
+  const p = S.period, t = T(p), per = PER[p], al = alerts(), s = SERIES[p];
+  const prods = sortedProducts(), best = [...PRODUCTS].sort((a, b) => pSold(b, p) - pSold(a, p))[0];
+  const cats = Object.keys(CAT).map(c => [c, sum(PRODUCTS.filter(x => x.cat === c).map(x => pSold(x, p)))]);
+  const catTotal = sum(cats.map(c => c[1])), r = 52, circ = 2 * Math.PI * r;
+  let off = 0;
+  const donut = cats.map(([c, v]) => { const len = circ * v / catTotal, d = `<circle cx="64" cy="64" r="${r}" fill="none" stroke="${CAT[c]}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${Math.max(0, len - 9)} ${circ}" stroke-dashoffset="${-off}"/>`; off += len; return d; }).join('');
+  const hs = HOURS.map(h => h / sum(HOURS) * t.sold / (p === 'today' ? 1 : { week: 7, month: 30, year: 365 }[p])), hk = hs.indexOf(Math.max(...hs));
+  const topM = [...MACHINES].sort((a, b) => b.w - a.w).slice(0, 5);
+  return `
+  <header>
+    <svg class="mark" viewBox="338 0 512 384" aria-label="Vlex"><path fill="#fff" d="M514.114,252.59L421.593,283.97L508.708,238.77L562.644,210.784L585.389,268.799L710.102,101.214L551.898,183.301L497.947,211.287L338.03,294.267L491.059,193.695L542.681,159.784L785.045,0.512L849.952,0.512L815.846,46.348L607.765,325.941L565.238,383.079L542.846,325.941L514.114,252.59Z"/><path fill="#fff" d="M415.404,0.512L480.313,0.512L524.716,113.9L598.359,88.384L519.184,140.406L519.187,140.39L480.222,166.003L415.404,0.512Z"/></svg>
+    <div><h1 class="display">Dashboard</h1><p class="muted">${MACHINES.length} machines · ${new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</p></div>
+    <button class="icon-btn ml-auto" data-act="search" aria-label="Search">${icon('search', 1.8)}</button>
+    <button class="avatar" data-act="profile" aria-label="Profile">MK</button>
+  </header>
+
+  <section class="card glass hero">
+    <div class="neo" aria-hidden="true"><img class="refl" src="img/neo-reflection.png" alt=""><img src="img/neo-machine.png" alt=""></div>
+    <p class="eyebrow">${per.eyebrow}</p>
+    <div class="val display">${eur(t.rev, 0)}</div>
+    <p class="sub">${delta(t.change)}&nbsp; ${per.vs}</p>
+    <button class="cta" data-act="report">View report</button>
+    <div class="strip">
+      <div><b>${nf(t.sold)}</b><small><i style="background:var(--green)"></i>Sold</small><div class="u" style="background:linear-gradient(90deg,var(--green),transparent)"></div></div>
+      <div><b>${eur(t.basket, 2)}</b><small><i style="background:var(--orange)"></i>Basket</small><div class="u" style="background:linear-gradient(90deg,var(--orange),transparent)"></div></div>
+      <div><b>${online()}/${MACHINES.length}</b><small><i style="background:var(--blue)"></i>Online</small><div class="u" style="background:linear-gradient(90deg,var(--blue),transparent)"></div></div>
+      <button class="round" data-act="figures" aria-label="All key figures">${icon('chevR')}</button>
+    </div>
+  </section>
+
+  ${seg()}
+
+  <section class="card glass">
+    <div class="head"><h2>Needs attention</h2>${al.length ? `<span class="delta neg">${al.length}</span>` : ''}</div>
+    ${al.length ? al.slice(0, 2).map(alertRow).join('') : `<div class="empty"><b>All machines running smoothly</b>Nothing needs your attention right now.</div>`}
+    ${al.length > 2 ? `<button class="more" data-act="tab:alerts">See all ${al.length} alerts</button>` : ''}
+  </section>
+
+  <section class="card glass">
+    <div class="head"><h2>Revenue per ${per.unit}</h2>
+      <div class="legend muted"><span><i style="background:var(--blue)"></i>${per.cur}</span><span><i style="background:#fff"></i>${per.prev}</span></div></div>
+    <div class="fig">${chart(s)}</div>
+  </section>
+
+  <button class="card glass best" data-act="product:${best.id}">
+    <div>
+      <h2 style="font-size:15px;font-weight:500">Best seller</h2>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:12px">${wave(0, '#fff')}${delta(6)}</div>
+      <div class="big">${eur(pSold(best, p) * best.price, 0)}</div>
+      <p class="muted" style="font-size:12px">${nf(pSold(best, p))} sold ${per.cur.toLowerCase()}</p>
+    </div>
+    <div class="tile"><svg viewBox="0 0 64 110" aria-hidden="true">
+      <defs><linearGradient id="can" x1="0" x2="1"><stop offset="0" stop-color="#4a4441"/><stop offset=".35" stop-color="#8b837e"/><stop offset=".6" stop-color="#2b2725"/><stop offset="1" stop-color="#171412"/></linearGradient></defs>
+      <rect x="8" y="12" width="48" height="90" rx="10" fill="url(#can)"/><ellipse cx="32" cy="12" rx="22" ry="6" fill="#a8a09a"/><ellipse cx="32" cy="12" rx="15" ry="3.5" fill="#6b645f"/>
+      <rect x="8" y="46" width="48" height="22" fill="#ff7a2f" opacity=".9"/><text x="32" y="61" text-anchor="middle" font-family="Helvetica, sans-serif" font-size="9" font-weight="700" fill="#121212">${best.ini}</text>
+    </svg><span>${esc(best.name)}</span></div>
+  </button>
+
+  <section class="card glass">
+    <div class="head"><h2>Sales by category</h2></div>
+    <div class="donut-row">
+      <div class="donut"><svg viewBox="0 0 128 128" aria-hidden="true">${donut}</svg><div class="c"><b>${nf(catTotal)}</b><span class="muted">items</span></div></div>
+      <div class="rows">${cats.map(([c, v]) => `<div><i style="background:${CAT[c]}"></i><span>${c}</span><span>${Math.round(v / catTotal * 100)}%</span></div>`).join('')}</div>
+    </div>
+  </section>
+
+  <section class="card glass">
+    <div class="head"><h2>Top products</h2><button class="select" data-act="sort">${SORTS[S.sort]} ${icon('chevD')}</button></div>
+    ${prods.slice(0, 5).map(productRow).join('')}
+    <button class="more" data-act="allproducts">See all ${PRODUCTS.length} products</button>
+  </section>
+
+  <section class="card glass">
+    <div class="head"><h2>Your machines</h2><button class="select" data-act="map">Map ${icon('chevR')}</button></div>
+    ${topM.map(m => machineRow(m)).join('')}
+    <button class="more" data-act="tab:machines">See all ${MACHINES.length} machines</button>
+  </section>
+
+  <section class="card glass">
+    <div class="head"><h2>Peak hours</h2><span class="ml-auto muted" style="font-size:13px">${p === 'today' ? 'Today' : 'Average per day'}</span></div>
+    <div class="display" style="font-size:22px">${String(6 + hk).padStart(2, '0')}:00 – ${String(7 + hk).padStart(2, '0')}:00</div>
+    <p class="muted" style="font-size:13px;margin:2px 0 14px">Busiest hour · ${nf(hs[hk])} sales</p>
+    <div class="hours">${hs.map((v, i) => `<div class="${i === hk ? 'peak' : ''}" style="height:${v / hs[hk] * 100}%"></div>`).join('')}</div>
+    <div class="axis"><span>06</span><span>10</span><span>14</span><span>18</span><span>22</span></div>
+  </section>
+
+  <section class="card glass">
+    <div class="head"><h2>Latest sales</h2><span class="ml-auto" style="font-size:12px;color:var(--green)">● Live</span></div>
+    <div id="latest">${SALES.slice(0, 4).map(saleRow).join('')}</div>
+    <button class="more" data-act="tab:sales">See all sales</button>
+  </section>
+  <p class="sample">Sample data · test version</p>`;
+}
+
+function machinesPage() {
+  const groups = { all: MACHINES, ok: MACHINES.filter(m => status(m) === 'ok'), attention: MACHINES.filter(m => ['low', 'issue'].includes(status(m))), off: MACHINES.filter(m => ['off', 'maint'].includes(status(m))) };
+  const names = { all: 'All', ok: 'Online', attention: 'Needs attention', off: 'Offline & maintenance' };
+  const list = groups[S.mfilter];
+  return `${pageHead('Machines', `${online()} of ${MACHINES.length} online`)}
+  <div class="seg glass"><button class="${S.mview === 'list' ? 'on' : ''}" data-act="mview:list">List</button><button class="${S.mview === 'map' ? 'on' : ''}" data-act="mview:map">Map</button></div>
+  ${S.mview === 'map' ? mapView() : `
+  <div class="chips">${Object.keys(groups).map(k => `<button class="chip ${k === S.mfilter ? 'on' : ''}" data-act="mfilter:${k}">${names[k]} · ${groups[k].length}</button>`).join('')}</div>
+  ${list.length ? list.map(m => machineRow(m)).join('') : `<div class="card glass empty"><b>No machines here</b>Try another filter.</div>`}`}`;
+}
+
+function mapView() {
+  // Randstad view; machines outside it (Eindhoven) get a corner pin
+  const W = 330, H = 340, b = { la0: 51.83, la1: 52.46, ln0: 4.18, ln1: 5.2 };
+  const px = ln => (ln - b.ln0) / (b.ln1 - b.ln0) * W, py = la => (b.la1 - la) / (b.la1 - b.la0) * H;
+  const clusters = [];
+  Object.values(MACHINES.reduce((o, m) => ((o[m.city] ??= { cities: [m.city], ms: [] }).ms.push(m), o), {})).forEach(c => {
+    const la = sum(c.ms.map(m => m.lat)) / c.ms.length, ln = sum(c.ms.map(m => m.lng)) / c.ms.length;
+    const inside = la > b.la0 && la < b.la1 && ln > b.ln0 && ln < b.ln1;
+    Object.assign(c, inside ? { x: px(ln), y: py(la) } : { x: W - 34, y: H - 34, away: true });
+    const near = !c.away && clusters.find(k => !k.away && Math.hypot(k.x - c.x, k.y - c.y) < 36);   // pins that would overlap become one
+    if (near) { near.cities.push(...c.cities); near.ms.push(...c.ms); near.x = (near.x + c.x) / 2; near.y = (near.y + c.y) / 2; } else clusters.push(c);
+  });
+  const pins = clusters.map(c => {
+    const worst = c.ms.map(status).sort((a, b2) => RANK[b2] - RANK[a])[0], col = ST[worst][1], r = 11 + c.ms.length * 2.5;
+    const left = c.x > W - 90 || clusters.some(k => k !== c && k.x > c.x && k.x - c.x < 90 && Math.abs(k.y - c.y) < 20), label = c.cities.join(' & ') + (c.away ? ' ↘' : '');
+    return `<g data-act="${c.ms.length > 1 ? 'city:' + c.cities.join('|') : 'machine:' + c.ms[0].id}" role="button" aria-label="${label}, ${c.ms.length} machines" style="cursor:pointer">
+      <circle cx="${c.x}" cy="${c.y}" r="${r + 8}" fill="transparent"/>
+      <circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-opacity=".6" ${c.away ? 'stroke-dasharray="3 3"' : ''}/>
+      <text x="${c.x}" y="${c.y + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${c.ms.length}</text>
+      <text x="${left ? c.x - r - 6 : c.x + r + 6}" y="${c.y + 4}" text-anchor="${left ? 'end' : 'start'}" font-size="11" fill="#a19b96">${label}</text></g>`;
+  }).join('');
+  return `<div class="map card glass" style="padding:0"><svg viewBox="0 0 ${W} ${H}" aria-label="Machine map">
+      <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="rgb(255 255 255 / .08)"/></pattern>
+      <linearGradient id="sea" x1="0" x2="1"><stop offset="0" stop-color="rgb(43 87 225 / .22)"/><stop offset="1" stop-color="rgb(43 87 225 / 0)"/></linearGradient></defs>
+      <rect width="${W}" height="${H}" fill="url(#dots)"/><rect width="70" height="${H}" fill="url(#sea)"/>
+      <text x="12" y="40" font-size="11" fill="#a19b96" font-style="italic">North Sea</text>${pins}</svg></div>
+    <div class="chips" style="margin-top:4px">${['ok', 'low', 'off', 'maint'].map(k => `<span class="chip" style="display:inline-flex;align-items:center;gap:6px"><span class="status" style="--c:${ST[k][1]};width:8px;height:8px"></span>${ST[k][0]}</span>`).join('')}</div>
+    <p class="sample">Tap a city to see its machines</p>`;
+}
+
+function salesPage() {
+  const p = S.period, t = T(p), per = PER[p];
+  const list = SALES.filter(s => S.payf === 'all' || payGroup(s.pay) === S.payf);
+  return `${pageHead('Sales', `${nf(t.sold)} products sold · ${per.cur.toLowerCase()}`)}
+  ${seg()}
+  <section class="card glass">
+    <p class="eyebrow">${per.eyebrow}</p>
+    <div style="display:flex;align-items:baseline;gap:10px;margin:8px 0 14px"><span class="display" style="font-size:30px">${eur(t.rev, 0)}</span>${delta(t.change)}</div>
+    <div class="fig">${chart(SERIES[p])}</div>
+  </section>
+  <section class="card glass">
+    <div class="head"><h2>How customers pay</h2></div>
+    <div class="split">${PAY.map(([, f, col]) => `<span style="flex:${f};background:${col}"></span>`).join('')}</div>
+    ${PAY.map(([n, f, col]) => `<div class="kv"><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${col};margin-right:8px"></i>${n}</span><span>${Math.round(f * 100)}% · ${eur(t.rev * f, 0)}</span></div>`).join('')}
+  </section>
+  <section class="card glass">
+    <div class="head"><h2>Transactions</h2><span class="ml-auto" style="font-size:12px;color:var(--green)">● Live</span></div>
+    <div class="chips">${[['all', 'All'], ['card', 'Card'], ['mobile', 'Mobile pay'], ['coins', 'Coins']].map(([k, n]) => `<button class="chip ${k === S.payf ? 'on' : ''}" data-act="payf:${k}">${n}</button>`).join('')}</div>
+    <div id="txlist">${list.slice(0, S.salesN).map(saleRow).join('') || '<div class="empty">No transactions</div>'}</div>
+    ${list.length > S.salesN ? `<button class="more" data-act="more">Show more</button>` : ''}
+  </section>`;
+}
+
+function stockPage() {
+  const fleet = sum(MACHINES.map(stock)) / MACHINES.length, emp = sum(MACHINES.map(empty));
+  const toFill = sum(MACHINES.map(m => sum(needs(m).map(s => CAP - s.qty))));
+  const byLow = [...MACHINES].sort((a, b) => stock(a) - stock(b));
+  const need = PRODUCTS.map(p => [p, sum(MACHINES.flatMap(m => needs(m).filter(s => s.p === p).map(s => CAP - s.qty)))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return `${pageHead('Stock', 'Across all machines')}
+  <div class="grid2">
+    <div class="t2 glass"><small>Fleet stock</small><b>${Math.round(fleet * 100)}%</b></div>
+    <div class="t2 glass"><small>Empty slots</small><b>${emp}</b></div>
+    <div class="t2 glass" style="grid-column:span 2"><small>Items needed to refill everything below half</small><b>${toFill} items</b></div>
+  </div>
+  <section class="card glass">
+    <div class="head"><h2>Lowest stock first</h2></div>
+    ${byLow.map(m => { const n = needs(m).length, reach = !m.off;
+      return `<div class="row" data-act="machine:${m.id}" role="button" tabindex="0">
+        <div class="thumb">${dot(m)}</div>
+        <div><div class="name">${esc(m.name)}</div><div class="facts"><span>${m.id} · ${Math.round(stock(m) * 100)}% stocked</span></div>${stockBar(m)}</div>
+        ${n && reach ? `<button class="go" data-act="refill:${m.id}">Refill</button>` : `<button class="go ghost" disabled>${n ? 'Offline' : 'Full'}</button>`}</div>`; }).join('')}
+  </section>
+  <section class="card glass">
+    <div class="head"><h2>Most needed products</h2></div>
+    ${need.length ? need.map(([p, n]) => `<button class="row" data-act="product:${p.id}"><div class="thumb">${p.ini}</div><div><div class="name">${esc(p.name)}</div><div class="facts"><span>${p.cat}</span></div></div><div class="num">${n}<small>items</small></div></button>`).join('') : '<div class="empty"><b>Everything is stocked</b>No slots below half.</div>'}
+  </section>`;
+}
+
+function alertsPage() {
+  const al = alerts();
+  return `${pageHead('Alerts', al.length ? `${al.length} open` : 'All clear')}
+  <section class="card glass">
+    <div class="head"><h2>Open</h2></div>
+    ${al.length ? al.map(alertRow).join('') : `<div class="empty"><b>All machines running smoothly</b>New problems will show up here.</div>`}
+  </section>
+  <section class="card glass">
+    <div class="head"><h2>Resolved today</h2></div>
+    ${S.resolved.length ? S.resolved.map(r => `<div class="kv"><span>${icon('check')}</span><span style="flex:1;text-align:left;font-weight:400">${esc(r.text)}</span><span class="muted" style="font-weight:400">${time(r.t)}</span></div>`).join('').replace(/<svg/g, '<svg style="width:16px;height:16px;color:var(--green);vertical-align:-3px"')
+      : '<div class="empty">Nothing resolved yet today.</div>'}
+  </section>
+  <button class="more glass" data-act="profile" style="border-radius:20px">Notification settings</button>`;
+}
+
+const PAGES = { home, machines: machinesPage, sales: salesPage, stock: stockPage, alerts: alertsPage };
+
+/* ---------------- sheets ---------------- */
+const sheetHead = (title, sub, lead = '') => `<div class="sheet-head">${lead}<div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="x" data-act="close" aria-label="Close">${icon('x')}</button></div>`;
+const t2 = (label, value, change) => `<div class="t2"><small>${label}</small><b>${value}</b>${change == null ? '' : `<em class="${change < 0 ? 'neg' : ''}">${pct(change)}</em>`}</div>`;
+const busyBtn = (key, cls, act, label, busyLabel, ic) => S.busy[key]
+  ? `<button class="btn ${cls}" disabled><span class="spin"></span>${busyLabel}</button>`
+  : `<button class="btn ${cls}" data-act="${act}">${ic ? icon(ic) : ''}${label}</button>`;
+
+function sheetMachine(m) {
+  const st = status(m), p = S.period, wk = m.week, wkMax = Math.max(...wk), n = needs(m);
+  let banner = '';
+  if (m.off) banner = `<div class="banner" style="background:rgb(240 120 106 / .12)"><div><b>Offline since ${m.since}</b><p>No connection with the machine. Sales and stock are not updating.</p></div>
+    ${busyBtn(m.id, 'white', `fix:${m.id}`, 'Try to reconnect', 'Connecting…', 'wifi')}</div>`;
+  else if (m.issue === 'cooling') banner = `<div class="banner" style="background:rgb(255 122 47 / .12)"><div><b>Too warm: ${m.temp} °C</b><p>Target is 4–6 °C. Drinks may not be cold enough.</p></div>
+    ${busyBtn(m.id, 'white', `fix:${m.id}`, 'Run cooling check', 'Checking…', 'temp')}</div>`;
+  else if (m.maint) banner = `<div class="banner" style="background:var(--glass-2)"><div><b>Scheduled maintenance</b><p>Paused for service until 14:00. It comes back online automatically.</p></div></div>`;
+  return `${sheetHead(esc(m.name), `${m.id} · ${m.city} · ${ST[st][0]}`, `<div class="thumb">${dot(m)}</div>`)}
+  ${banner}
+  <div class="grid2">${t2(`Revenue · ${PER[p].cur.toLowerCase()}`, eur(mRev(m, p), 0))}${t2('Products sold', nf(Math.round(mRev(m, p) / T(p).basket)))}
+    ${t2('Stock', Math.round(stock(m) * 100) + '%')}${t2('Temperature', m.off ? '—' : m.temp + ' °C')}</div>
+  <p class="label">Revenue this week</p>
+  <div class="bars">${wk.map(v => `<div class="${v === wkMax ? 'top' : ''}" style="height:${v / wkMax * 100}%"></div>`).join('')}</div>
+  <div class="axis">${[...'MTWTFSS'].map(d => `<span style="flex:1;text-align:center">${d}</span>`).join('')}</div>
+  <p class="label">Slots · ${empty(m)} empty, ${n.length} below half</p>
+  <div class="slots">${m.slots.map(s => { const f = s.qty / CAP, col = f === 0 ? C.red : f < .5 ? C.orange : C.lime;
+    return `<div class="slot"><b>${s.p.ini}</b>${s.qty}/${CAP}<i><u style="width:${f * 100}%;background:${col}"></u></i></div>`; }).join('')}</div>
+  <div class="actions">
+    <button class="btn blue" data-act="refill:${m.id}" ${n.length && !m.off ? '' : 'disabled'}>${icon('box')}${n.length ? `Plan refill · ${sum(n.map(s => CAP - s.qty))} items` : 'Fully stocked'}</button>
+    <div class="actions two" style="margin:0">
+      ${m.off || m.maint ? `<button class="btn ghost" disabled>${icon('power')}Restart</button>` : busyBtn('r' + m.id, 'ghost', `restart:${m.id}`, 'Restart', 'Restarting…', 'power')}
+      <a class="btn ghost" href="https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}" target="_blank" rel="noopener">${icon('nav')}Directions</a>
+    </div>
+  </div>`;
+}
+
+function sheetRefill(m) {
+  const items = PRODUCTS.map(p => [p, sum(needs(m).filter(s => s.p === p).map(s => CAP - s.qty))]).filter(x => x[1]);
+  const on = p => S.pick[p.id] ?? true, total = sum(items.filter(([p]) => on(p)).map(x => x[1]));
+  return `${sheetHead('Refill plan', `${m.id} · ${esc(m.name)}`)}
+  <p class="muted" style="font-size:13px;margin-bottom:6px">Bring these items to fill every slot that is below half.</p>
+  ${items.length ? items.map(([p, n]) => `<button class="check" data-act="pick:${p.id}" aria-pressed="${on(p)}">
+      <span class="box ${on(p) ? 'on' : ''}">${on(p) ? icon('check', 3) : ''}</span>
+      <span style="flex:1"><span class="name" style="display:block">${esc(p.name)}</span><span class="muted" style="font-size:12px">${p.cat}</span></span>
+      <b style="font-weight:600">${n}×</b></button>`).join('')
+    : '<div class="empty"><b>Nothing to refill</b>All slots are at least half full.</div>'}
+  <div class="actions"><button class="btn white" data-act="refilled:${m.id}" ${total ? '' : 'disabled'}>${icon('check')}Mark as refilled · ${total} items</button></div>`;
+}
+
+function sheetProduct(p) {
+  const per = S.period, sold = pSold(p, per), units = sum(MACHINES.flatMap(m => m.slots.filter(s => s.p === p).map(s => s.qty)));
+  const where = MACHINES.filter(m => m.slots.some(s => s.p === p)).sort((a, b) => b.w - a.w).slice(0, 3);
+  return `${sheetHead(esc(p.name), `${p.cat} · ${eur(p.price, 2)}`, `<div class="thumb">${p.ini}</div>`)}
+  <div class="grid2">${t2(`Sold · ${PER[per].cur.toLowerCase()}`, nf(sold))}${t2('Revenue', eur(sold * p.price, 0))}
+    ${t2('Share of sales', Math.round(p.w / PW * 100) + '%')}${t2('In machines now', units + ' units')}</div>
+  <p class="label">Sells best at</p>
+  ${where.map(m => machineRow(m, `${nf(Math.round(sold * m.w / MW))}<small>sold</small>`)).join('')}`;
+}
+
+function sheetCity(names) {
+  const cities = names.split('|'), ms = MACHINES.filter(m => cities.includes(m.city));
+  return `${sheetHead(cities.join(' & '), `${ms.length} machines`)}${ms.map(m => machineRow(m)).join('')}`;
+}
+
+const reportText = () => {
+  const p = S.period, t = T(p), per = PER[p], s = SERIES[p], k = s.now.indexOf(Math.max(...s.now));
+  const topM = [...MACHINES].sort((a, b) => b.w - a.w)[0], topP = [...PRODUCTS].sort((a, b) => pSold(b, p) - pSold(a, p))[0];
+  return [['Revenue', `${eur(t.rev, 0)} (${pct(t.change)} ${per.vs})`], ['Products sold', `${nf(t.sold)} (${pct((t.sold / t.soldPrev - 1) * 100)})`],
+    ['Average basket', eur(t.basket, 2)], ['Cashless payments', '83%'], [`Best ${per.unit}`, `${s.labels[k]} · ${eur(s.now[k], 0)}`],
+    ['Top machine', `${topM.id} ${topM.name} · ${eur(mRev(topM, p), 0)}`], ['Top product', `${topP.name} · ${nf(pSold(topP, p))} sold`],
+    ['Machines online', `${online()} of ${MACHINES.length}`], ['Open alerts', String(alerts().length)]];
+};
+function sheetReport() {
+  const per = PER[S.period];
+  return `${sheetHead(`${per.cur} report`, 'Vlex Vending · sample data')}
+  ${reportText().map(([k, v]) => `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}
+  <div class="actions"><button class="btn white" data-act="copy">${icon('copy')}Copy summary</button></div>`;
+}
+
+function sheetFigures() {
+  const p = S.period, t = T(p), hs = HOURS.indexOf(Math.max(...HOURS));
+  return `${sheetHead('Key figures', PER[p].cur)}
+  <div class="grid2">
+    ${t2('Revenue', eur(t.rev, 0), t.change)}${t2('Products sold', nf(t.sold), (t.sold / t.soldPrev - 1) * 100)}
+    ${t2('Average basket', eur(t.basket, 2), (t.basket / t.basketPrev - 1) * 100)}${t2('Per machine', eur(t.rev / MACHINES.length, 0))}
+    ${t2('Machines online', `${online()}/${MACHINES.length}`)}${t2('Open alerts', alerts().length)}
+    ${t2('Busiest hour', `${String(6 + hs).padStart(2, '0')}:00`)}${t2('Cashless', '83%')}
+  </div>
+  <p class="label">How customers pay</p>
+  <div class="split">${PAY.map(([, f, col]) => `<span style="flex:${f};background:${col}"></span>`).join('')}</div>
+  ${PAY.map(([n, f]) => `<div class="kv"><span>${n}</span><span>${Math.round(f * 100)}%</span></div>`).join('')}`;
+}
+
+function sheetSort() {
+  return `${sheetHead('Sort products by', '')}${Object.entries(SORTS).map(([k, n]) => `<button class="check" data-act="setsort:${k}">
+    <span style="flex:1;font-weight:500">${n}</span>${k === S.sort ? `<span style="color:var(--blue)">${icon('check', 3).replace('<svg', '<svg style="width:20px;height:20px"')}</span>` : ''}</button>`).join('')}`;
+}
+
+function sheetAllProducts() {
+  return `${sheetHead('All products', `${PRODUCTS.length} products · ${PER[S.period].cur.toLowerCase()} · by ${SORTS[S.sort].toLowerCase()}`)}${sortedProducts().map(productRow).join('')}`;
+}
+
+function sheetProfile() {
+  const pref = (k, title, sub) => `<div class="check"><span style="flex:1"><span style="display:block;font-weight:500">${title}</span><span class="muted" style="font-size:12px">${sub}</span></span>
+    <button class="toggle" data-act="pref:${k}" aria-pressed="${!!S.prefs[k]}" aria-label="${title}"></button></div>`;
+  return `${sheetHead('Max', 'Owner · Vlex Vending', '<div class="avatar" style="width:52px;height:52px;font-size:16px">MK</div>')}
+  <p class="label">Notifications</p>
+  ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
+  <p class="label">About</p>
+  <div class="kv"><span>Version</span><span>0.3 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
+}
+
+function sheetSearch() {
+  return `${sheetHead('Search', '')}
+  <div class="search">${icon('search')}<input id="q" type="search" placeholder="Machines, places or products" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"></div>
+  <div id="results">${searchResults()}</div>`;
+}
+function searchResults() {
+  const q = S.q.trim().toLowerCase();
+  if (!q) return `<p class="label" style="margin-top:0">Try</p><div class="chips" style="margin:0;padding:0;flex-wrap:wrap">${['VX-07', 'Utrecht', 'Red Bull', 'Offline'].map(s => `<button class="chip" data-act="q:${s}">${s}</button>`).join('')}</div>`;
+  const ms = MACHINES.filter(m => `${m.id} ${m.name} ${m.city} ${ST[status(m)][0]}`.toLowerCase().includes(q));
+  const ps = PRODUCTS.filter(p => `${p.name} ${p.cat}`.toLowerCase().includes(q));
+  if (!ms.length && !ps.length) return `<div class="empty"><b>No results for “${esc(S.q)}”</b>Search by machine number, place or product.</div>`;
+  return (ms.length ? `<p class="label" style="margin-top:0">Machines</p>${ms.map(m => machineRow(m)).join('')}` : '')
+    + (ps.length ? `<p class="label">Products</p>${ps.map(productRow).join('')}` : '');
+}
+
+/* ---------------- rendering & navigation ---------------- */
+function renderView() {
+  $('#view').innerHTML = PAGES[S.tab]();
+  document.querySelectorAll('#tabbar button').forEach(b => { const on = b.dataset.act === 'tab:' + S.tab; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+  $('#tabbar [data-act="tab:alerts"]').classList.toggle('dot', alerts().length > 0);
+}
+function renderSheet(fresh) {
+  const wrap = $('#sheetWrap'), sh = $('#sheet');
+  if (!stack.length) { wrap.classList.remove('open'); return; }
+  sh.innerHTML = '<div class="grab"></div>' + stack[stack.length - 1]();
+  if (fresh) sh.scrollTop = 0;
+  if (!wrap.classList.contains('open')) requestAnimationFrame(() => wrap.classList.add('open'));
+}
+const render = () => { renderView(); renderSheet(); };
+
+function openSheet(fn) { stack.push(fn); history.pushState({ sheet: stack.length }, ''); renderSheet(true); }
+const closeSheet = () => history.back();               // popstate does the closing, so the phone's back button behaves the same
+function setTab(t) {
+  if (t === S.tab) { $('#scroll').scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (t === 'home') { history.back(); return; }        // other tabs sit one step above home in history
+  if (S.tab === 'home') history.pushState({ tab: t }, '');
+  S.tab = t; $('#scroll').scrollTop = 0; renderView();
+}
+addEventListener('popstate', () => {
+  if (stack.length) { stack.pop(); renderSheet(true); renderView(); }
+  else if (S.tab !== 'home') { S.tab = 'home'; $('#scroll').scrollTop = 0; renderView(); }
+});
+
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
+function busy(key, done) { S.busy[key] = true; render(); setTimeout(() => { delete S.busy[key]; done(); render(); }, 1600); }
+const resolved = text => S.resolved.unshift({ text, t: Date.now() });
+function copyText(text) {
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); toast(ok ? 'Summary copied' : 'Copy not available here'); };
+  try { navigator.clipboard.writeText(text).then(() => toast('Summary copied'), fallback); } catch { fallback(); }
+}
+
+const ACT = {
+  tab: t => setTab(t),
+  period: p => { S.period = p; render(); },
+  search: () => { openSheet(sheetSearch); setTimeout(() => $('#q')?.focus(), 350); },
+  q: v => { S.q = v; const i = $('#q'); if (i) i.value = v; $('#results').innerHTML = searchResults(); },
+  profile: () => openSheet(sheetProfile),
+  report: () => openSheet(sheetReport),
+  figures: () => openSheet(sheetFigures),
+  sort: () => openSheet(sheetSort),
+  setsort: k => { S.sort = k; renderView(); closeSheet(); },
+  allproducts: () => openSheet(sheetAllProducts),
+  machine: id => openSheet(() => sheetMachine(M(id))),
+  city: c => openSheet(() => sheetCity(c)),
+  product: id => openSheet(() => sheetProduct(P(id))),
+  refill: id => { S.pick = {}; openSheet(() => sheetRefill(M(id))); },
+  pick: id => { S.pick[id] = !(S.pick[id] ?? true); renderSheet(); },
+  refilled: id => {
+    const m = M(id); let n = 0;
+    needs(m).forEach(s => { if (S.pick[s.p.id] ?? true) { n += CAP - s.qty; s.qty = CAP; } });
+    if (n) { resolved(`${id} refilled · ${n} items`); toast(`${id} refilled · ${n} items`); }
+    closeSheet();
+  },
+  map: () => { S.mview = 'map'; setTab('machines'); },
+  mview: v => { S.mview = v; renderView(); },
+  mfilter: f => { S.mfilter = f; renderView(); },
+  payf: f => { S.payf = f; S.salesN = 10; renderView(); },
+  more: () => { S.salesN += 10; renderView(); },
+  fix: id => busy(id, () => {
+    const m = M(id);
+    if (m.off) { m.off = false; resolved(`${id} back online`); toast(`${id} is back online`); }
+    else if (m.issue) { m.issue = null; m.temp = 5; resolved(`${id} cooling back to 5 °C`); toast(`${id} cooling OK · 5 °C`); }
+  }),
+  restart: id => busy('r' + id, () => toast(`${id} restarted`)),
+  pref: k => { S.prefs[k] = !S.prefs[k]; try { localStorage.setItem('vlex-prefs', JSON.stringify(S.prefs)); } catch {} renderSheet(); toast(S.prefs[k] ? 'Notification on' : 'Notification off'); },
+  copy: () => copyText(reportText().map(([k, v]) => `${k}: ${v}`).join('\n')),
+  close: () => closeSheet(),
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const a = el.dataset.act, i = a.indexOf(':');
+  e.preventDefault(); e.stopPropagation();
+  ACT[i < 0 ? a : a.slice(0, i)]?.(i < 0 ? undefined : a.slice(i + 1), el);
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
+document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; $('#results').innerHTML = searchResults(); } });
+
+// "Live": a new sample sale every 20 s
+setInterval(() => {
+  SALES.unshift(makeSale(Date.now()));
+  if ($('#latest')) $('#latest').innerHTML = SALES.slice(0, 4).map(saleRow).join('');
+  if ($('#txlist') && S.payf === 'all') $('#txlist').innerHTML = SALES.slice(0, S.salesN).map(saleRow).join('');
+}, 20000);
+
+renderView();
+window.__vlex = { S, ACT, MACHINES, alerts, stack };   // hook for the automated button test
+}
