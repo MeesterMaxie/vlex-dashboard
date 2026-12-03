@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060814">
+<title>Vlex Dashboard</title>
+<style>
+  :root {
+    --bg: #04050c;
+    --screen: #060814;
+    --glass: rgb(255 255 255 / .06);
+    --glass-2: rgb(255 255 255 / .09);
+    --edge: rgb(255 255 255 / .09);
+    --text: #f4f2ef;
+    --muted: #a19b96;
+    --blue: #2b57e1;     /* Vlex accent */
+    --lime: #dcf57e;
+    --orange: #ff7a2f;
+    --green: #4fd39a;
+    --red: #f0786a;
+    --ink: #121212;
+    --r: 28px;
+    --pad: 18px;         /* inner radius = 28 - 18 = 10 */
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;   /* SamsungOne on Galaxy */
+    --head: "Helvetica Neue", Helvetica, system-ui, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(900px 600px at 50% -10%, #0f1640, transparent 60%), var(--bg);
+    color: var(--text); font: 15px/1.4 var(--sans);
+    display: grid; place-items: center; min-height: 100dvh; padding: 20px;
+    user-select: none; -webkit-user-select: none; overscroll-behavior: none;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  button:active { transform: scale(.97); }
+  .display { font-family: var(--head); letter-spacing: -0.01em; font-weight: 400; }
+  .muted { color: var(--muted); }
+  .ml-auto { margin-left: auto; }
+
+  /* phone frame: desktop preview only; on the phone the app is full screen */
+  .phone { width: 390px; height: min(844px, calc(100dvh - 40px)); border-radius: 54px; padding: 10px;
+    background: #020306; box-shadow: 0 0 0 1px var(--edge), 0 40px 80px rgb(0 0 0 / .55); }
+  .screen { position: relative; height: 100%; border-radius: 44px; background: var(--screen); overflow: hidden; display: flex; flex-direction: column; isolation: isolate; }
+  .screen::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(260px 300px at 85% 20%, rgb(43 87 225 / .22), transparent 70%),
+      radial-gradient(240px 260px at 5% 45%, rgb(110 90 200 / .16), transparent 70%),
+      radial-gradient(300px 260px at 70% 85%, rgb(43 87 225 / .12), transparent 70%); }
+  .scroll { flex: 1; overflow-y: auto; padding: 14px 16px 110px; scrollbar-width: none; overscroll-behavior: contain; }
+  .scroll::-webkit-scrollbar { display: none; }
+  @media (max-width: 500px) {
+    body { padding: 0; display: block; }
+    .phone { width: 100%; height: 100dvh; border-radius: 0; padding: 0; box-shadow: none; }
+    .screen { border-radius: 0; }
+    .scroll { padding-top: max(14px, env(safe-area-inset-top)); }
+  }
+
+  /* header */
+  header { display: flex; align-items: center; gap: 10px; margin: 6px 0 18px; }
+  .mark { width: 30px; height: 30px; flex: none; }
+  header h1 { font-size: 21px; line-height: 1.1; }
+  header p { font-size: 13px; margin-top: 3px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .icon-btn svg { width: 19px; height: 19px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 500; font-size: 13px;
+    background: radial-gradient(circle at 35% 30%, #ffb070, #6b3a1c); color: #fff; box-shadow: 0 0 0 3px rgb(255 255 255 / .08); }
+
+  /* glass */
+  .glass { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
+  .card { border-radius: var(--r); padding: var(--pad); margin-bottom: 12px; }
+  .head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .head h2 { font-size: 15px; font-weight: 500; }
+  .select { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 9px 14px; border-radius: 999px; background: var(--glass-2); border: 1px solid var(--edge); }
+  .select svg { width: 14px; height: 14px; }
+  .delta { font: 600 12px var(--sans); padding: 4px 9px; border-radius: 999px; background: rgb(79 211 154 / .15); color: var(--green); white-space: nowrap; }
+
+  /* hero */
+  .hero { position: relative; margin-top: 52px; padding-top: 24px; background: linear-gradient(160deg, rgb(255 255 255 / .09), rgb(43 87 225 / .07)); }
+  .eyebrow { font-size: 12px; color: var(--muted); }
+  .hero .val { font-size: 34px; line-height: 1; margin: 10px 0 8px; }
+  .hero .sub { font-size: 13px; color: var(--muted); }
+  .cta { margin-top: 18px; height: 44px; padding: 0 22px; border-radius: 14px; background: #fff; color: var(--ink); font-weight: 500; font-size: 14px; }
+  .neo { position: absolute; right: 34px; top: -30px; width: 116px; pointer-events: none; }
+  .neo img { position: absolute; inset: 0 auto auto 0; width: 100%; }
+  .neo .refl { -webkit-mask: linear-gradient(#000 62%, rgb(0 0 0 / .35) 70%, transparent 88%); mask: linear-gradient(#000 62%, rgb(0 0 0 / .35) 70%, transparent 88%); }
+  .strip { position: relative; display: grid; grid-template-columns: repeat(3, 1fr) 40px; align-items: center; gap: 8px; margin-top: 18px; padding: 14px 10px 14px 14px;
+    border-radius: 10px; background: rgb(6 8 20 / .6); border: 1px solid var(--edge); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .strip b { font: 400 17px var(--head); display: block; white-space: nowrap; }
+  .strip small { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .strip small i { width: 6px; height: 6px; border-radius: 50%; }
+  .strip .u { height: 2px; border-radius: 2px; margin-top: 8px; width: 70%; }
+  .round { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; border: 1px solid var(--edge); }
+  .round svg { width: 16px; height: 16px; }
+
+  /* period */
+  .seg { display: flex; border-radius: 999px; padding: 4px; margin: 0 0 12px; }
+  .seg button { flex: 1; height: 36px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted); transition: .2s; }
+  .seg button.on { background: var(--glass-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--edge); }
+
+  /* alerts */
+  .alert { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--glass-2); }
+  .alert + .alert { margin-top: 8px; }
+  .alert .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .alert .ic svg { width: 17px; height: 17px; }
+  .alert b { font-weight: 500; font-size: 14px; display: block; }
+  .alert small { font-size: 12px; color: var(--muted); }
+  .alert .go { margin-left: auto; font-size: 12px; font-weight: 600; padding: 9px 13px; border-radius: 999px; background: #fff; color: var(--ink); white-space: nowrap; }
+
+  /* charts */
+  .fig svg { width: 100%; display: block; overflow: visible; }
+  .legend { display: flex; gap: 12px; font-size: 12px; margin-left: auto; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .best { display: grid; grid-template-columns: 1fr 128px; gap: 12px; }
+  .best .big { font: 400 32px var(--head); color: var(--green); margin: 8px 0 6px; white-space: nowrap; }
+  .tile { border-radius: 10px; background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / .16), rgb(255 255 255 / .04)); display: grid; place-items: center; padding: 10px 6px; text-align: center; font-size: 11px; color: var(--muted); }
+  .tile svg { width: 64px; height: 110px; filter: drop-shadow(0 14px 14px rgb(0 0 0 / .45)); }
+  .donut-row { display: flex; align-items: center; gap: 18px; }
+  .donut { position: relative; width: 128px; height: 128px; flex: none; }
+  .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .donut .c { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .donut .c b { font: 400 21px var(--head); }
+  .donut .c span { font-size: 11px; }
+  .rows { flex: 1; }
+  .rows div { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+  .rows div span:last-child { margin-left: auto; font-weight: 600; }
+  .rows i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+  /* list rows */
+  .row { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--glass-2); }
+  .row + .row { margin-top: 8px; }
+  .thumb { width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font: 500 13px var(--head);
+    background: radial-gradient(circle at 40% 30%, rgb(255 255 255 / .2), rgb(255 255 255 / .04)); }
+  .name { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .facts { display: flex; gap: 12px; margin-top: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .facts i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .wave { width: 58px; height: 22px; }
+  .num { text-align: right; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .num small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .status { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 5px rgb(79 211 154 / .14), 0 0 14px rgb(79 211 154 / .6); }
+  .status.warn { background: var(--orange); box-shadow: 0 0 0 5px rgb(255 122 47 / .14), 0 0 14px rgb(255 122 47 / .6); }
+  .status.off { background: var(--red); box-shadow: 0 0 0 5px rgb(240 120 106 / .14), 0 0 14px rgb(240 120 106 / .5); }
+  .stock { display: flex; gap: 3px; margin-top: 7px; }
+  .stock span { flex: 1; max-width: 11px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .1); }
+  .stock span.f { background: var(--lime); }
+  .stock.low span.f { background: var(--orange); }
+  .stock.empty span.f { background: var(--red); }
+  .hours { display: flex; align-items: flex-end; gap: 4px; height: 96px; }
+  .hours div { flex: 1; border-radius: 6px; background: rgb(255 255 255 / .12); }
+  .hours div.peak { background: linear-gradient(180deg, var(--blue), rgb(43 87 225 / .2)); }
+  .axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .sample { text-align: center; font-size: 12px; color: var(--muted); margin: 6px 0 4px; }
+
+  /* floating tab bar */
+  .tabbar { position: absolute; left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between;
+    padding: 8px; border-radius: 26px; background: rgb(4 5 12 / .82); border: 1px solid var(--edge); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .tabbar a { width: 56px; height: 52px; border-radius: 18px; display: grid; place-items: center; color: var(--muted); position: relative; }
+  .tabbar a svg { width: 22px; height: 22px; }
+  .tabbar a.on { color: var(--text); background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px var(--edge); }
+  .tabbar a.dot::after { content: ""; position: absolute; top: 12px; right: 14px; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+    <div class="scroll">
+      <header>
+        <svg class="mark" viewBox="338 0 512 384" aria-label="Vlex"><path fill="#fff" d="M514.114,252.59L421.593,283.97L508.708,238.77L562.644,210.784L585.389,268.799L710.102,101.214L551.898,183.301L497.947,211.287L338.03,294.267L491.059,193.695L542.681,159.784L785.045,0.512L849.952,0.512L815.846,46.348L607.765,325.941L565.238,383.079L542.846,325.941L514.114,252.59Z"/><path fill="#fff" d="M415.404,0.512L480.313,0.512L524.716,113.9L598.359,88.384L519.184,140.406L519.187,140.39L480.222,166.003L415.404,0.512Z"/></svg>
+        <div>
+          <h1 class="display">Dashboard</h1>
+          <p class="muted">14 machines · Wed 3 Dec</p>
+        </div>
+        <button class="icon-btn ml-auto" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <div class="avatar">MK</div>
+      </header>
+
+      <section class="card glass hero">
+        <div class="neo" aria-hidden="true"><img class="refl" src="img/neo-reflection.png" alt=""><img src="img/neo-machine.png" alt=""></div>
+        <p class="eyebrow">Revenue this week</p>
+        <div class="val display">€ 4.826</div>
+        <p class="sub"><span class="delta">+12,4%</span>&nbsp; vs last week</p>
+        <button class="cta">View report</button>
+        <div class="strip">
+          <div><b>1.932</b><small><i style="background:var(--green)"></i>Sold</small><div class="u" style="background:linear-gradient(90deg,var(--green),transparent)"></div></div>
+          <div><b>€ 2,50</b><small><i style="background:var(--orange)"></i>Basket</small><div class="u" style="background:linear-gradient(90deg,var(--orange),transparent)"></div></div>
+          <div><b>12/14</b><small><i style="background:var(--blue)"></i>Online</small><div class="u" style="background:linear-gradient(90deg,var(--blue),transparent)"></div></div>
+          <button class="round" aria-label="More stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+      </section>
+
+      <div class="seg glass" role="tablist" aria-label="Period">
+        <button role="tab">Today</button><button role="tab" class="on">Week</button><button role="tab">Month</button><button role="tab">Year</button>
+      </div>
+
+      <section class="card glass">
+        <div class="head"><h2>Needs attention</h2><span class="delta" style="background:rgb(240 120 106 / .16);color:var(--red)">2</span></div>
+        <div class="alert">
+          <span class="ic" style="background:rgb(240 120 106 / .16);color:var(--red)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8.8a15 15 0 0120 0M5.5 12.5a10 10 0 0113 0M9 16a5 5 0 016 0M12 20h.01"/><path d="M3 3l18 18"/></svg></span>
+          <div><b>VX-09 is offline</b><small>Office Park Hoofddorp · 2h ago</small></div>
+          <button class="go">Check</button>
+        </div>
+        <div class="alert">
+          <span class="ic" style="background:rgb(255 122 47 / .16);color:var(--orange)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></svg></span>
+          <div><b>VX-07 needs a refill</b><small>Erasmus Hall B · 6 slots empty</small></div>
+          <button class="go">Plan</button>
+        </div>
+      </section>
+
+      <section class="card glass">
+        <div class="head">
+          <h2>Revenue per day</h2>
+          <div class="legend muted"><span><i style="background:var(--blue)"></i>This</span><span><i style="background:#fff"></i>Last</span></div>
+        </div>
+        <div class="fig" id="revChart"></div>
+      </section>
+
+      <section class="card glass best">
+        <div>
+          <h2 style="font-size:15px;font-weight:500">Best seller</h2>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
+            <svg class="wave" viewBox="0 0 58 22"><path d="M1 14 C8 2 14 2 20 12 S32 22 38 10 S50 2 57 8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span class="delta">+6%</span>
+          </div>
+          <div class="big">€ 624</div>
+          <p class="muted" style="font-size:12px">312 sold this week</p>
+        </div>
+        <div class="tile" id="canTile"></div>
+      </section>
+
+      <section class="card glass">
+        <div class="head"><h2>Sales by category</h2></div>
+        <div class="donut-row">
+          <div class="donut" id="donut"><div class="c"><b>1.932</b><span class="muted">items</span></div></div>
+          <div class="rows" id="catRows"></div>
+        </div>
+      </section>
+
+      <section class="card glass">
+        <div class="head"><h2>Top products</h2>
+          <button class="select">Popularity <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button></div>
+        <div id="products"></div>
+      </section>
+
+      <section class="card glass">
+        <div class="head"><h2>Your machines</h2>
+          <button class="select">Map <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button></div>
+        <div id="machines"></div>
+      </section>
+
+      <section class="card glass">
+        <div class="head"><h2>Peak hours</h2><span class="ml-auto muted" style="font-size:13px">Today</span></div>
+        <div class="display" style="font-size:22px">12:00 – 13:00</div>
+        <p class="muted" style="font-size:13px;margin:2px 0 14px">Busiest hour · 64 sales</p>
+        <div class="hours" id="hours"></div>
+        <div class="axis"><span>06</span><span>10</span><span>14</span><span>18</span><span>22</span></div>
+      </section>
+
+      <section class="card glass">
+        <div class="head"><h2>Latest sales</h2><span class="ml-auto" style="font-size:12px;color:var(--green)">● Live</span></div>
+        <div id="sales"></div>
+      </section>
+
+      <p class="sample">Sample data · test version</p>
+    </div>
+
+    <nav class="tabbar" aria-label="Main">
+      <a href="#" class="on" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 16v-4M12 16V9M15 16v-6"/></svg></a>
+      <a href="#" aria-label="Machines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h5M8 10h5M8 14h5M16 6v8M8 18h8"/></svg></a>
+      <a href="#" aria-label="Sales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></a>
+      <a href="#" aria-label="Stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></svg></a>
+      <a href="#" class="dot" aria-label="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg></a>
+    </nav>
+  </div>
+</div>
+
+<script>
+{
+  // shortcut: all numbers are hard-coded demo data, replace with API data when the backend exists.
+  const eur = n => '€ ' + n.toLocaleString('nl-NL', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const $ = id => document.getElementById(id);
+  const smooth = p => p.reduce((d, [x, y], i) => {
+    if (!i) return `M${x} ${y}`;
+    const [x0, y0] = p[i - 2] || p[i - 1], [x1, y1] = p[i - 1], [x3, y3] = p[i + 1] || [x, y];
+    return d + ` C${x1 + (x - x0) / 6} ${y1 + (y - y0) / 6} ${x - (x3 - x1) / 6} ${y - (y3 - y1) / 6} ${x} ${y}`;
+  }, '');
+  const wave = (seed, col) => {
+    const pts = Array.from({ length: 6 }, (_, i) => [1 + i * 11.2, 11 + Math.sin(i * 1.7 + seed) * 8]);
+    return `<svg class="wave" viewBox="0 0 58 22" aria-hidden="true"><path d="${smooth(pts)}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  };
+
+  $('canTile').innerHTML = `<svg viewBox="0 0 64 110" aria-hidden="true">
+      <defs><linearGradient id="can" x1="0" x2="1"><stop offset="0" stop-color="#4a4441"/><stop offset=".35" stop-color="#8b837e"/><stop offset=".6" stop-color="#2b2725"/><stop offset="1" stop-color="#171412"/></linearGradient></defs>
+      <rect x="8" y="12" width="48" height="90" rx="10" fill="url(#can)"/>
+      <ellipse cx="32" cy="12" rx="22" ry="6" fill="#a8a09a"/><ellipse cx="32" cy="12" rx="15" ry="3.5" fill="#6b645f"/>
+      <rect x="8" y="46" width="48" height="22" fill="#ff7a2f" opacity=".9"/>
+      <text x="32" y="61" text-anchor="middle" font-family="Helvetica, sans-serif" font-size="9" font-weight="700" fill="#121212">COLA</text>
+    </svg><span>Coca-Cola 330ml</span>`;
+
+  {
+    const now = [612, 701, 655, 742, 838, 712, 566], prev = [580, 640, 690, 620, 720, 760, 483];
+    const days = ['M','T','W','T','F','S','S'], W = 320, H = 180, L = 26, max = 900, min = 400;
+    const x = i => L + 8 + i * (W - L - 16) / 6, y = v => 14 + (1 - (v - min) / (max - min)) * (H - 40);
+    const hi = 4;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue per day, this week vs last week">
+      <defs><linearGradient id="pill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(255 255 255 / .28)"/><stop offset="1" stop-color="rgb(255 255 255 / .02)"/></linearGradient></defs>`;
+    [500, 700, 900].forEach(v => s += `<text x="0" y="${y(v) + 4}" fill="#a19b96" font-size="10">${v}</text>`);
+    s += `<rect x="${x(hi) - 13}" y="${y(now[hi]) - 6}" width="26" height="${H - 26 - y(now[hi]) + 6}" rx="13" fill="url(#pill)"/>`;
+    s += `<path d="${smooth(prev.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/>`;
+    s += `<path d="${smooth(now.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="#2b57e1" stroke-width="2.4"/>`;
+    s += `<circle cx="${x(hi)}" cy="${y(now[hi])}" r="4.5" fill="#2b57e1" stroke="#060814" stroke-width="2"/>`;
+    s += `<rect x="${x(hi) - 26}" y="${y(now[hi]) - 34}" width="52" height="22" rx="11" fill="#04050c" stroke="rgb(255 255 255 / .15)"/>
+          <text x="${x(hi)}" y="${y(now[hi]) - 19}" font-size="11" font-weight="600" fill="#fff" text-anchor="middle">€ ${now[hi]}</text>`;
+    days.forEach((d, i) => s += `<text x="${x(i)}" y="${H - 6}" fill="${i === hi ? '#fff' : '#a19b96'}" font-size="11" text-anchor="middle">${d}</text>`);
+    $('revChart').innerHTML = s + '</svg>';
+  }
+
+  {
+    const cats = [['Soft drinks', 41, 'var(--lime)'], ['Snacks', 29, 'var(--orange)'], ['Candy', 18, '#f4f2ef'], ['Healthy', 12, '#8c64b4']];
+    const r = 52, c = 2 * Math.PI * r, gap = 9;
+    let off = 0, svg = '<svg viewBox="0 0 128 128" aria-hidden="true">';
+    cats.forEach(([, p, col]) => {
+      svg += `<circle cx="64" cy="64" r="${r}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${c * p / 100 - gap} ${c}" stroke-dashoffset="${-off}"/>`;
+      off += c * p / 100;
+    });
+    $('donut').insertAdjacentHTML('afterbegin', svg + '</svg>');
+    $('catRows').innerHTML = cats.map(([n, p, col]) => `<div><i style="background:${col}"></i><span>${n}</span><span>${p}%</span></div>`).join('');
+  }
+
+  {
+    const p = [['CC', 'Coca-Cola 330ml', 312, 624], ['SB', 'Spa Blauw 500ml', 268, 402], ['SN', 'Snickers', 214, 428], ['LP', "Lay's Paprika", 187, 374], ['RB', 'Red Bull 250ml', 142, 426]];
+    $('products').innerHTML = p.map(([ini, n, q, rev], i) => `
+      <div class="row">
+        <div class="thumb">${ini}</div>
+        <div><div class="name">${n}</div>
+          <div class="facts"><span><i style="background:var(--lime)"></i>${q} sold</span><span><i style="background:var(--green)"></i>${eur(rev)}</span></div></div>
+        ${wave(i * 1.3, i ? '#f4f2ef' : 'var(--lime)')}
+      </div>`).join('');
+  }
+
+  {
+    const m = [['VX-01', 'Utrecht Centraal', 'ok', 9, 742], ['VX-04', 'Basic-Fit A’dam Zuid', 'ok', 7, 611], ['VX-07', 'Erasmus Hall B', 'warn', 2, 538], ['VX-09', 'Office Park Hoofddorp', 'off', 6, 214], ['VX-12', 'Leiden Hospital', 'ok', 8, 487]];
+    const st = { ok: ['', '', 'Online'], warn: ['warn', 'low', 'Refill soon'], off: ['off', 'empty', 'Offline'] };
+    $('machines').innerHTML = m.map(([id, loc, s, lvl, rev]) => `
+      <div class="row">
+        <div class="thumb"><span class="status ${st[s][0]}" aria-label="${st[s][2]}"></span></div>
+        <div>
+          <div class="name">${loc}</div>
+          <div class="facts"><span>${id} · ${st[s][2]}</span></div>
+          <div class="stock ${st[s][1]}" aria-label="Stock ${lvl * 10}%">${Array.from({ length: 10 }, (_, i) => `<span class="${i < lvl ? 'f' : ''}"></span>`).join('')}</div>
+        </div>
+        <div class="num">${eur(rev)}<small>this week</small></div>
+      </div>`).join('');
+  }
+
+  {
+    const h = [4, 9, 18, 26, 22, 30, 41, 64, 52, 33, 28, 36, 47, 39, 24, 15, 8], hm = Math.max(...h);
+    $('hours').innerHTML = h.map(v => `<div class="${v === hm ? 'peak' : ''}" style="height:${v / hm * 100}%"></div>`).join('');
+  }
+
+  {
+    const s = [['CC', 'Coca-Cola 330ml', 'VX-01 · 09:42 · Card', 2.20], ['SN', 'Snickers', 'VX-04 · 09:39 · Apple Pay', 1.80], ['RB', 'Red Bull 250ml', 'VX-07 · 09:35 · Card', 3.00], ['SB', 'Spa Blauw 500ml', 'VX-12 · 09:31 · Coins', 1.50]];
+    $('sales').innerHTML = s.map(([ini, n, meta, a]) => `
+      <div class="row">
+        <div class="thumb">${ini}</div>
+        <div><div class="name">${n}</div><div class="facts"><span>${meta}</span></div></div>
+        <div class="num">€ ${a.toFixed(2).replace('.', ',')}</div>
+      </div>`).join('');
+  }
+
+  // period + tab toggles (visual only for now)
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () =>
+    document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)));
+  document.querySelectorAll('.tabbar a').forEach(a => a.onclick = e => {
+    e.preventDefault();
+    document.querySelectorAll('.tabbar a').forEach(x => x.classList.toggle('on', x === a));
+  });
+}
+</script>
+</body>
+</html>
