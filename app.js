@@ -26,6 +26,12 @@ const ICON = {
   check: '<path d="M5 12l5 5L20 7"/>',
   nav: '<path d="M3 11l18-8-8 18-2-8-8-2z"/>',
   power: '<path d="M12 3v9M6.3 7a8 8 0 1011.4 0"/>',
+  chevL: '<path d="M15 6l-6 6 6 6"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  machine: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h5M8 10h5M8 14h5M16 6v8M8 18h8"/>',
+  bottle: '<path d="M8 3h8M9 3v3L7 9v11a1 1 0 001 1h8a1 1 0 001-1V9l-2-3V3"/><path d="M7 13h10"/>',
+  doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  bell: '<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
 };
 const icon = (k, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -77,9 +83,9 @@ const online = () => MACHINES.filter(m => !m.off && !m.maint).length;
 
 const alerts = () => MACHINES.flatMap(m => {
   const a = [];
-  if (m.off) a.push({ m, k: 0, icon: 'wifi', col: C.red, title: `${m.id} is offline`, sub: `${m.name} · ${m.since}`, btn: 'Check', act: `machine:${m.id}` });
-  if (m.issue === 'cooling') a.push({ m, k: 1, icon: 'temp', col: C.orange, title: `${m.id} is too warm`, sub: `${m.name} · ${m.temp} °C`, btn: 'Check', act: `machine:${m.id}` });
-  if (!m.off && !m.maint && stock(m) < .35) a.push({ m, k: 2, icon: 'box', col: C.orange, title: `${m.id} needs a refill`, sub: `${m.name} · ${empty(m)} slots empty`, btn: 'Plan', act: `refill:${m.id}` });
+  if (m.off) a.push({ m, k: 0, icon: 'wifi', col: C.red, title: `${m.id} is offline`, sub: `${m.name} · ${m.since}`, btn: 'Check', act: `machine:${m.id}`, v: m.since });
+  if (m.issue === 'cooling') a.push({ m, k: 1, icon: 'temp', col: C.orange, title: `${m.id} is too warm`, sub: `${m.name} · ${m.temp} °C`, btn: 'Check', act: `machine:${m.id}`, v: `${m.temp} °C` });
+  if (!m.off && !m.maint && stock(m) < .35) a.push({ m, k: 2, icon: 'box', col: C.orange, title: `${m.id} needs a refill`, sub: `${m.name} · ${empty(m)} slots empty`, btn: 'Plan', act: `refill:${m.id}`, v: `${Math.round(stock(m) * 100)}% stock` });
   return a;
 }).sort((a, b) => a.k - b.k);
 
@@ -123,6 +129,10 @@ const payGroup = pay => pay === 'Card' ? 'card' : pay === 'Coins' ? 'coins' : 'm
 /* ---------------- state ---------------- */
 const loadPrefs = () => { try { return { offline: true, low: true, daily: false, ...JSON.parse(localStorage.getItem('vlex-prefs') || '{}') }; } catch { return { offline: true, low: true, daily: false }; } };
 const S = { tab: 'home', period: 'week', sort: 'pop', mview: 'list', mfilter: 'all', payf: 'all', salesN: 10, q: '', busy: {}, resolved: [], prefs: loadPrefs(), pick: {} };
+const remember = (act, ini, label) => { S.recent = [{ act, ini, label }, ...S.recent.filter(r => r.act !== act)].slice(0, 6); };
+S.recent = [];
+remember('machine:VX-01', 'VX-01', M('VX-01').name); remember('report:week', icon('doc', 1.8), 'Week report');
+remember('product:cc', 'CC', P('cc').name); remember('machine:VX-07', 'VX-07', M('VX-07').name);
 const stack = [];   // open bottom sheets (render functions), top = last
 
 /* ---------------- building blocks ---------------- */
@@ -132,7 +142,8 @@ const delta = n => `<span class="delta ${n < 0 ? 'neg' : ''}">${pct(n)}</span>`;
 const dot = m => `<span class="status" style="--c:${ST[status(m)][1]}" aria-label="${ST[status(m)][0]}"></span>`;
 const stockBar = m => { const lvl = Math.round(stock(m) * 10), col = ST[status(m)][1] === C.green ? C.lime : ST[status(m)][1];
   return `<div class="stock" aria-label="Stock ${Math.round(stock(m) * 100)}%">${Array.from({ length: 10 }, (_, i) => `<span style="${i < lvl ? 'background:' + col : ''}"></span>`).join('')}</div>`; };
-const pageHead = (title, sub) => `<header class="page"><div><h1 class="display">${title}</h1><p class="muted">${sub}</p></div>
+const LOGO = `<svg class="mark" viewBox="338 0 512 384" aria-label="Vlex"><path fill="#fff" d="M514.114,252.59L421.593,283.97L508.708,238.77L562.644,210.784L585.389,268.799L710.102,101.214L551.898,183.301L497.947,211.287L338.03,294.267L491.059,193.695L542.681,159.784L785.045,0.512L849.952,0.512L815.846,46.348L607.765,325.941L565.238,383.079L542.846,325.941L514.114,252.59Z"/><path fill="#fff" d="M415.404,0.512L480.313,0.512L524.716,113.9L598.359,88.384L519.184,140.406L519.187,140.39L480.222,166.003L415.404,0.512Z"/></svg>`;
+const pageHead = (title, sub) => `<header class="page"><button class="icon-btn back" data-act="tab:home" aria-label="Back to home">${icon('chevL', 1.8)}</button><div><h1 class="display">${title}</h1><p class="muted">${sub}</p></div>
   <button class="icon-btn ml-auto" data-act="search" aria-label="Search">${icon('search', 1.8)}</button><button class="avatar" data-act="profile" aria-label="Profile">MK</button></header>`;
 const machineRow = (m, right) => `<button class="row" data-act="machine:${m.id}">
   <div class="thumb">${dot(m)}</div>
@@ -175,50 +186,50 @@ function chart(s) {
 
 /* ---------------- pages ---------------- */
 function home() {
-  const p = S.period, t = T(p), per = PER[p], al = alerts(), s = SERIES[p];
-  const prods = sortedProducts(), best = [...PRODUCTS].sort((a, b) => pSold(b, p) - pSold(a, p))[0];
+  const p = S.period, t = T(p), per = PER[p], al = alerts(), h = new Date().getHours();
+  const best = [...PRODUCTS].sort((a, b) => pSold(b, p) - pSold(a, p))[0];
+  const refill = MACHINES.filter(m => !m.off && !m.maint && stock(m) < .35).length;
+  const tile = (act, hue, ic, small, name, hot) => `<button class="cat glass ${hot ? 'hot' : ''}" data-act="${act}" style="--h:${hue}"><span class="ico">${icon(ic, 1.8)}</span><small>${small}</small><b>${name}</b></button>`;
+  return `
+  <section class="hb">
+    <div class="hb-bar"><span class="dark-pill">${LOGO}</span><button class="avatar" data-act="profile" aria-label="Profile">MK</button></div>
+    <div class="greet"><img class="neo-b" src="img/neo-machine.png" alt="">
+      <p class="display">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}<b>Vlex Vending</b></p>
+      <small>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
+    ${seg()}
+    <button class="money" data-act="tab:sales">
+      <div class="mrow"><small>${per.eyebrow}</small><div class="val">${eur(t.rev, 0)}</div></div>
+      <div class="foot"><span><b>${nf(t.sold)}</b> sold</span><span><b>${online()}/${MACHINES.length}</b> online</span><span class="${t.change < 0 ? 'down' : 'up'}">${t.change < 0 ? '▼' : '▲'} ${nf(Math.abs(t.change), 1)}% ${per.vs}</span></div>
+    </button>
+  </section>
+
+  <h2 class="sec">Needs you</h2>
+  <div class="needs glass">${al.length ? al.map(a => `<button data-act="${a.act}" style="--c:${a.col}"><i></i><span>${a.title}</span><span class="r">${esc(a.v)}</span></button>`).join('')
+    : `<div class="empty"><b>All machines running smoothly</b>Nothing needs your attention right now.</div>`}</div>
+
+  <h2 class="sec">Go to</h2>
+  <div class="cats">
+    ${tile('tab:sales', 265, 'trend', `${eur(t.rev, 0)}`, 'Sales')}
+    ${tile('tab:machines', 160, 'machine', `${online()} of ${MACHINES.length} on`, 'Machines')}
+    ${tile('tab:stock', 120, 'box', refill ? `${refill} to refill` : 'All stocked', 'Stock')}
+    ${tile('tab:products', 50, 'bottle', `Top: ${esc(best.name.split(' ')[0])}`, 'Products')}
+    ${tile('tab:reports', 300, 'doc', `${pct(t.change)} ${per.label.toLowerCase()}`, 'Reports')}
+    ${tile('tab:alerts', 45, 'bell', al.length ? `${al.length} open` : 'All clear', 'Alerts', al.length)}
+  </div>
+
+  <h2 class="sec">Recently opened</h2>
+  <div class="recent">${S.recent.map(r => `<button class="rchip" data-act="${r.act}"><span>${r.ini}</span>${esc(r.label)}</button>`).join('')}</div>
+  <p class="sample">Sample data · test version</p>`;
+}
+
+function productsPage() {
+  const p = S.period, per = PER[p], best = [...PRODUCTS].sort((a, b) => pSold(b, p) - pSold(a, p))[0];
   const cats = Object.keys(CAT).map(c => [c, sum(PRODUCTS.filter(x => x.cat === c).map(x => pSold(x, p)))]);
   const catTotal = sum(cats.map(c => c[1])), r = 52, circ = 2 * Math.PI * r;
   let off = 0;
   const donut = cats.map(([c, v]) => { const len = circ * v / catTotal, d = `<circle cx="64" cy="64" r="${r}" fill="none" stroke="${CAT[c]}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${Math.max(0, len - 9)} ${circ}" stroke-dashoffset="${-off}"/>`; off += len; return d; }).join('');
-  const hs = HOURS.map(h => h / sum(HOURS) * t.sold / (p === 'today' ? 1 : { week: 7, month: 30, year: 365 }[p])), hk = hs.indexOf(Math.max(...hs));
-  const topM = [...MACHINES].sort((a, b) => b.w - a.w).slice(0, 5);
-  return `
-  <header>
-    <svg class="mark" viewBox="338 0 512 384" aria-label="Vlex"><path fill="#fff" d="M514.114,252.59L421.593,283.97L508.708,238.77L562.644,210.784L585.389,268.799L710.102,101.214L551.898,183.301L497.947,211.287L338.03,294.267L491.059,193.695L542.681,159.784L785.045,0.512L849.952,0.512L815.846,46.348L607.765,325.941L565.238,383.079L542.846,325.941L514.114,252.59Z"/><path fill="#fff" d="M415.404,0.512L480.313,0.512L524.716,113.9L598.359,88.384L519.184,140.406L519.187,140.39L480.222,166.003L415.404,0.512Z"/></svg>
-    <div><h1 class="display">Dashboard</h1><p class="muted">${MACHINES.length} machines · ${new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</p></div>
-    <button class="icon-btn ml-auto" data-act="search" aria-label="Search">${icon('search', 1.8)}</button>
-    <button class="avatar" data-act="profile" aria-label="Profile">MK</button>
-  </header>
-
-  <section class="card glass hero">
-    <div class="neo" aria-hidden="true"><img class="refl" src="img/neo-reflection.png" alt=""><img src="img/neo-machine.png" alt=""></div>
-    <p class="eyebrow">${per.eyebrow}</p>
-    <div class="val display">${eur(t.rev, 0)}</div>
-    <p class="sub">${delta(t.change)}&nbsp; ${per.vs}</p>
-    <button class="cta" data-act="report">View report</button>
-    <div class="strip">
-      <div><b>${nf(t.sold)}</b><small><i style="background:var(--green)"></i>Sold</small><div class="u" style="background:linear-gradient(90deg,var(--green),transparent)"></div></div>
-      <div><b>${eur(t.basket, 2)}</b><small><i style="background:var(--orange)"></i>Basket</small><div class="u" style="background:linear-gradient(90deg,var(--orange),transparent)"></div></div>
-      <div><b>${online()}/${MACHINES.length}</b><small><i style="background:var(--blue)"></i>Online</small><div class="u" style="background:linear-gradient(90deg,var(--blue),transparent)"></div></div>
-      <button class="round" data-act="figures" aria-label="All key figures">${icon('chevR')}</button>
-    </div>
-  </section>
-
+  return `${pageHead('Products', `${PRODUCTS.length} products · ${per.cur.toLowerCase()}`)}
   ${seg()}
-
-  <section class="card glass">
-    <div class="head"><h2>Needs attention</h2>${al.length ? `<span class="delta neg">${al.length}</span>` : ''}</div>
-    ${al.length ? al.slice(0, 2).map(alertRow).join('') : `<div class="empty"><b>All machines running smoothly</b>Nothing needs your attention right now.</div>`}
-    ${al.length > 2 ? `<button class="more" data-act="tab:alerts">See all ${al.length} alerts</button>` : ''}
-  </section>
-
-  <section class="card glass">
-    <div class="head"><h2>Revenue per ${per.unit}</h2>
-      <div class="legend muted"><span><i style="background:var(--blue)"></i>${per.cur}</span><span><i style="background:#fff"></i>${per.prev}</span></div></div>
-    <div class="fig">${chart(s)}</div>
-  </section>
-
   <button class="card glass best" data-act="product:${best.id}">
     <div>
       <h2 style="font-size:15px;font-weight:500">Best seller</h2>
@@ -232,7 +243,6 @@ function home() {
       <rect x="8" y="46" width="48" height="22" fill="#ff7a2f" opacity=".9"/><text x="32" y="61" text-anchor="middle" font-family="Helvetica, sans-serif" font-size="9" font-weight="700" fill="#121212">${best.ini}</text>
     </svg><span>${esc(best.name)}</span></div>
   </button>
-
   <section class="card glass">
     <div class="head"><h2>Sales by category</h2></div>
     <div class="donut-row">
@@ -240,33 +250,36 @@ function home() {
       <div class="rows">${cats.map(([c, v]) => `<div><i style="background:${CAT[c]}"></i><span>${c}</span><span>${Math.round(v / catTotal * 100)}%</span></div>`).join('')}</div>
     </div>
   </section>
-
   <section class="card glass">
-    <div class="head"><h2>Top products</h2><button class="select" data-act="sort">${SORTS[S.sort]} ${icon('chevD')}</button></div>
-    ${prods.slice(0, 5).map(productRow).join('')}
-    <button class="more" data-act="allproducts">See all ${PRODUCTS.length} products</button>
-  </section>
+    <div class="head"><h2>All products</h2><button class="select" data-act="sort">${SORTS[S.sort]} ${icon('chevD')}</button></div>
+    ${sortedProducts().map(productRow).join('')}
+  </section>`;
+}
 
+function reportsPage() {
+  const p = S.period, t = T(p), per = PER[p];
+  const hs = HOURS.map(h => h / sum(HOURS) * t.sold / (p === 'today' ? 1 : { week: 7, month: 30, year: 365 }[p])), hk = hs.indexOf(Math.max(...hs));
+  return `${pageHead('Reports', `${per.cur} · ${per.vs}`)}
+  ${seg()}
   <section class="card glass">
-    <div class="head"><h2>Your machines</h2><button class="select" data-act="map">Map ${icon('chevR')}</button></div>
-    ${topM.map(m => machineRow(m)).join('')}
-    <button class="more" data-act="tab:machines">See all ${MACHINES.length} machines</button>
+    <div class="head"><h2>${per.cur} summary</h2></div>
+    ${reportText().map(([k, v]) => `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}
+    <div class="actions"><button class="btn white" data-act="copy">${icon('copy')}Copy summary</button></div>
   </section>
-
+  <section class="card glass">
+    <div class="head"><h2>Compared with ${per.prev.toLowerCase()}</h2></div>
+    <div class="grid2" style="margin:0">
+      ${t2('Revenue', eur(t.rev, 0), t.change)}${t2('Products sold', nf(t.sold), (t.sold / t.soldPrev - 1) * 100)}
+      ${t2('Average basket', eur(t.basket, 2), (t.basket / t.basketPrev - 1) * 100)}${t2('Per machine', eur(t.rev / MACHINES.length, 0))}
+    </div>
+  </section>
   <section class="card glass">
     <div class="head"><h2>Peak hours</h2><span class="ml-auto muted" style="font-size:13px">${p === 'today' ? 'Today' : 'Average per day'}</span></div>
     <div class="display" style="font-size:22px">${String(6 + hk).padStart(2, '0')}:00 – ${String(7 + hk).padStart(2, '0')}:00</div>
     <p class="muted" style="font-size:13px;margin:2px 0 14px">Busiest hour · ${nf(hs[hk])} sales</p>
     <div class="hours">${hs.map((v, i) => `<div class="${i === hk ? 'peak' : ''}" style="height:${v / hs[hk] * 100}%"></div>`).join('')}</div>
     <div class="axis"><span>06</span><span>10</span><span>14</span><span>18</span><span>22</span></div>
-  </section>
-
-  <section class="card glass">
-    <div class="head"><h2>Latest sales</h2><span class="ml-auto" style="font-size:12px;color:var(--green)">● Live</span></div>
-    <div id="latest">${SALES.slice(0, 4).map(saleRow).join('')}</div>
-    <button class="more" data-act="tab:sales">See all sales</button>
-  </section>
-  <p class="sample">Sample data · test version</p>`;
+  </section>`;
 }
 
 function machinesPage() {
@@ -373,7 +386,7 @@ function alertsPage() {
   <button class="more glass" data-act="profile" style="border-radius:20px">Notification settings</button>`;
 }
 
-const PAGES = { home, machines: machinesPage, sales: salesPage, stock: stockPage, alerts: alertsPage };
+const PAGES = { home, machines: machinesPage, sales: salesPage, stock: stockPage, products: productsPage, reports: reportsPage, alerts: alertsPage };
 
 /* ---------------- sheets ---------------- */
 const sheetHead = (title, sub, lead = '') => `<div class="sheet-head">${lead}<div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="x" data-act="close" aria-label="Close">${icon('x')}</button></div>`;
@@ -445,34 +458,9 @@ const reportText = () => {
     ['Top machine', `${topM.id} ${topM.name} · ${eur(mRev(topM, p), 0)}`], ['Top product', `${topP.name} · ${nf(pSold(topP, p))} sold`],
     ['Machines online', `${online()} of ${MACHINES.length}`], ['Open alerts', String(alerts().length)]];
 };
-function sheetReport() {
-  const per = PER[S.period];
-  return `${sheetHead(`${per.cur} report`, 'Vlex Vending · sample data')}
-  ${reportText().map(([k, v]) => `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}
-  <div class="actions"><button class="btn white" data-act="copy">${icon('copy')}Copy summary</button></div>`;
-}
-
-function sheetFigures() {
-  const p = S.period, t = T(p), hs = HOURS.indexOf(Math.max(...HOURS));
-  return `${sheetHead('Key figures', PER[p].cur)}
-  <div class="grid2">
-    ${t2('Revenue', eur(t.rev, 0), t.change)}${t2('Products sold', nf(t.sold), (t.sold / t.soldPrev - 1) * 100)}
-    ${t2('Average basket', eur(t.basket, 2), (t.basket / t.basketPrev - 1) * 100)}${t2('Per machine', eur(t.rev / MACHINES.length, 0))}
-    ${t2('Machines online', `${online()}/${MACHINES.length}`)}${t2('Open alerts', alerts().length)}
-    ${t2('Busiest hour', `${String(6 + hs).padStart(2, '0')}:00`)}${t2('Cashless', '83%')}
-  </div>
-  <p class="label">How customers pay</p>
-  <div class="split">${PAY.map(([, f, col]) => `<span style="flex:${f};background:${col}"></span>`).join('')}</div>
-  ${PAY.map(([n, f]) => `<div class="kv"><span>${n}</span><span>${Math.round(f * 100)}%</span></div>`).join('')}`;
-}
-
 function sheetSort() {
   return `${sheetHead('Sort products by', '')}${Object.entries(SORTS).map(([k, n]) => `<button class="check" data-act="setsort:${k}">
     <span style="flex:1;font-weight:500">${n}</span>${k === S.sort ? `<span style="color:var(--blue)">${icon('check', 3).replace('<svg', '<svg style="width:20px;height:20px"')}</span>` : ''}</button>`).join('')}`;
-}
-
-function sheetAllProducts() {
-  return `${sheetHead('All products', `${PRODUCTS.length} products · ${PER[S.period].cur.toLowerCase()} · by ${SORTS[S.sort].toLowerCase()}`)}${sortedProducts().map(productRow).join('')}`;
 }
 
 function sheetProfile() {
@@ -482,7 +470,7 @@ function sheetProfile() {
   <p class="label">Notifications</p>
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
-  <div class="kv"><span>Version</span><span>0.3 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
+  <div class="kv"><span>Version</span><span>0.4 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
 }
 
 function sheetSearch() {
@@ -503,7 +491,9 @@ function searchResults() {
 /* ---------------- rendering & navigation ---------------- */
 function renderView() {
   $('#view').innerHTML = PAGES[S.tab]();
-  document.querySelectorAll('#tabbar button').forEach(b => { const on = b.dataset.act === 'tab:' + S.tab; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+  $('#scroll').classList.toggle('flush', S.tab === 'home');
+  const cur = S.tab === 'machines' && S.mview === 'map' ? 'map' : 'tab:' + S.tab;
+  document.querySelectorAll('#tabbar button').forEach(b => { const on = b.dataset.act === cur; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   $('#tabbar [data-act="tab:alerts"]').classList.toggle('dot', alerts().length > 0);
 }
 function renderSheet(fresh) {
@@ -543,14 +533,12 @@ const ACT = {
   search: () => { openSheet(sheetSearch); setTimeout(() => $('#q')?.focus(), 350); },
   q: v => { S.q = v; const i = $('#q'); if (i) i.value = v; $('#results').innerHTML = searchResults(); },
   profile: () => openSheet(sheetProfile),
-  report: () => openSheet(sheetReport),
-  figures: () => openSheet(sheetFigures),
+  report: p => { if (p) S.period = p; remember('report:' + S.period, icon('doc', 1.8), PER[S.period].label + ' report'); setTab('reports'); renderView(); },
   sort: () => openSheet(sheetSort),
   setsort: k => { S.sort = k; renderView(); closeSheet(); },
-  allproducts: () => openSheet(sheetAllProducts),
-  machine: id => openSheet(() => sheetMachine(M(id))),
+  machine: id => { remember('machine:' + id, id, M(id).name); openSheet(() => sheetMachine(M(id))); },
   city: c => openSheet(() => sheetCity(c)),
-  product: id => openSheet(() => sheetProduct(P(id))),
+  product: id => { remember('product:' + id, P(id).ini, P(id).name); openSheet(() => sheetProduct(P(id))); },
   refill: id => { S.pick = {}; openSheet(() => sheetRefill(M(id))); },
   pick: id => { S.pick[id] = !(S.pick[id] ?? true); renderSheet(); },
   refilled: id => {
@@ -559,7 +547,7 @@ const ACT = {
     if (n) { resolved(`${id} refilled · ${n} items`); toast(`${id} refilled · ${n} items`); }
     closeSheet();
   },
-  map: () => { S.mview = 'map'; setTab('machines'); },
+  map: () => { S.mview = 'map'; setTab('machines'); renderView(); },   // re-render: Map can be tapped while already on the machine list
   mview: v => { S.mview = v; renderView(); },
   mfilter: f => { S.mfilter = f; renderView(); },
   payf: f => { S.payf = f; S.salesN = 10; renderView(); },
@@ -588,7 +576,6 @@ document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.tar
 // "Live": a new sample sale every 20 s
 setInterval(() => {
   SALES.unshift(makeSale(Date.now()));
-  if ($('#latest')) $('#latest').innerHTML = SALES.slice(0, 4).map(saleRow).join('');
   if ($('#txlist') && S.payf === 'all') $('#txlist').innerHTML = SALES.slice(0, S.salesN).map(saleRow).join('');
 }, 20000);
 
