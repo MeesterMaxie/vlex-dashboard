@@ -206,11 +206,13 @@ function home() {
     <div class="greet"><img class="neo-b" src="img/neo-machine.png" alt="">
       <p class="display">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}<b>Vlex Vending</b></p>
       <small>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
+    <section class="money">
     ${seg()}
-    <button class="money" data-act="tab:sales">
+    <button class="money-go" data-act="tab:sales">
       <div class="mrow"><small>${per.eyebrow}</small><div class="val">${eur(t.rev, 0)}</div></div>
       <div class="foot"><span><b>${nf(t.sold)}</b> sold</span><span><b>${online()}/${MACHINES.length}</b> online</span><span class="${t.change < 0 ? 'down' : 'up'}">${t.change < 0 ? '▼' : '▲'} ${nf(Math.abs(t.change), 1)}% ${per.vs}</span></div>
     </button>
+    </section>
   </section>
 
   <div class="widgets">
