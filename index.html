@@ -67,24 +67,18 @@
   /* home (design B): gradient header, needs-you list, category tiles, recents */
   .scroll.flush { padding-top: 0; }
   .hb { --r: 36px; --pad: 18px; position: relative; margin: 0 -16px 18px; padding: max(22px, calc(env(safe-area-inset-top) + 10px)) var(--pad) var(--pad);
-    border-radius: 0 0 var(--r) var(--r); color: var(--ink); overflow: hidden;
-    /* OKLCH so the blue -> lavender -> lime blend stays vivid in the middle */
-    background: radial-gradient(70% 80% at 100% 0%, oklch(93% .14 120 / .95), transparent 70%),
-                linear-gradient(160deg in oklch, oklch(62% .19 265), oklch(84% .07 290) 55%, oklch(92% .12 120)); }
+    border-radius: 0 0 var(--r) var(--r); overflow: hidden; background: rgb(255 255 255 / .04); border-bottom: 1px solid var(--edge); }
   .hb-bar { display: flex; align-items: center; }
-  .dark-pill { height: 44px; padding: 0 18px; border-radius: 999px; background: var(--ink); display: inline-flex; align-items: center; }
+  .dark-pill { height: 44px; padding: 0 18px; border-radius: 999px; background: var(--glass-2); border: 1px solid var(--edge); display: inline-flex; align-items: center; }
   .dark-pill .mark { width: 24px; height: 24px; }
   .hb .avatar { width: 64px; height: 44px; border-radius: 999px; margin-left: auto; box-shadow: none; }
   .greet { position: relative; margin: 26px 0 20px; }
   .greet p { font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
   .greet p b { font-weight: 700; display: block; }
-  .greet small { display: block; font-size: 13px; opacity: .65; margin-top: 8px; }
-  .neo-b { position: absolute; right: 4px; top: -20px; height: 124px; pointer-events: none; filter: drop-shadow(0 18px 18px rgb(0 0 0 / .3)); }
-  .hb .seg { background: rgb(18 18 18 / .14); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .hb .seg button { color: rgb(18 18 18 / .6); }
-  .hb .seg button.on { background: var(--ink); color: #fff; box-shadow: none; }
-  /* concentric: 36 - 18 = 18 */
-  .money { display: block; width: 100%; text-align: left; border-radius: calc(var(--r) - var(--pad)); background: var(--ink); color: #fff; padding: 16px 18px; }
+  .greet small { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .neo-b { position: absolute; right: 4px; top: -20px; height: 124px; pointer-events: none; filter: drop-shadow(0 18px 18px rgb(0 0 0 / .45)); }
+  /* concentric: 36 - 18 = 18; one step lighter than the header (dark-mode depth) */
+  .money { display: block; width: 100%; text-align: left; border-radius: calc(var(--r) - var(--pad)); background: rgb(255 255 255 / .07); border: 1px solid var(--edge); padding: 16px 18px; }
   .money .mrow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .money small { font-size: 13px; color: var(--muted); }
   .money .val { font: 400 34px/1 var(--head); letter-spacing: -.02em; white-space: nowrap; }
@@ -104,12 +98,12 @@
 
   /* home widgets: solid tinted tiles, big numbers, one small visual each */
   .widgets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
-  .w { --r: 28px; --pad: 16px; position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 168px; padding: var(--pad); border-radius: var(--r); text-align: left;
-    color: #fff; border: 1px solid oklch(75% .12 var(--h) / .22);
-    background: radial-gradient(120% 90% at 100% 100%, oklch(58% .17 var(--h) / .55), transparent 65%),
-                linear-gradient(165deg in oklch, oklch(38% .12 var(--h)), oklch(21% .06 var(--h))); }
+  /* one neutral surface for every tile; colour only for data (blue accent) and status. Needs-you is the single tile that stands out */
+  .w { --r: 28px; --pad: 16px; --acc: oklch(70% .15 265); position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 168px; padding: var(--pad); border-radius: var(--r); text-align: left;
+    color: #fff; border: 1px solid var(--edge); background: linear-gradient(180deg, rgb(255 255 255 / .08), rgb(255 255 255 / .04)); }
+  .w.alert { --acc: oklch(72% .15 25); border-color: oklch(72% .15 25 / .35); background: linear-gradient(180deg, oklch(72% .15 25 / .14), rgb(255 255 255 / .04)); }
   .w.wide { grid-column: span 2; min-height: 0; }
-  .w-head { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: oklch(88% .1 var(--h)); text-align: left; }
+  .w-head { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); text-align: left; }
   .w-head > svg { width: 18px; height: 18px; margin-left: auto; }
   .w-head .see { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; text-transform: none; letter-spacing: 0; font-size: 12px; }
   .w-head .see svg { width: 14px; height: 14px; }
@@ -120,21 +114,21 @@
   .w-name { font-size: 22px; overflow: hidden; text-overflow: ellipsis; }
   .w-sub { font-size: 12px; color: rgb(255 255 255 / .7); margin-top: 4px; }
   .w-chart { display: block; width: calc(100% + 2 * var(--pad)); height: 70px; margin: 10px calc(-1 * var(--pad)) calc(-1 * var(--pad)); }
-  .w-chart .ln { fill: none; stroke: oklch(85% .12 var(--h)); stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 6px oklch(70% .17 var(--h))); }
-  .w-chart .area { fill: oklch(70% .17 var(--h) / .25); }
+  .w-chart .ln { fill: none; stroke: var(--acc); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  .w-chart .area { fill: var(--acc); fill-opacity: .14; }
   .w-bars { display: flex; gap: 3px; height: 30px; margin-top: 14px; }
-  .w-bars i { flex: 1; border-radius: 3px; box-shadow: 0 0 8px currentColor; }
+  .w-bars i { flex: 1; border-radius: 3px; }
   .w-cols { display: flex; align-items: flex-end; gap: 5px; height: 38px; margin-top: 12px; }
-  .w-cols i { flex: 1; border-radius: 5px; background: rgb(255 255 255 / .28); }
-  .w-cols i.on { background: oklch(80% .16 var(--h)); box-shadow: 0 0 12px oklch(70% .17 var(--h)); }
+  .w-cols i { flex: 1; border-radius: 5px; background: rgb(255 255 255 / .16); }
+  .w-cols i.on { background: var(--acc); }
   .w-track { height: 8px; border-radius: 4px; background: rgb(255 255 255 / .16); margin-top: 14px; }
-  .w-track u { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg in oklch, oklch(70% .14 105 / .4), oklch(92% .17 105)); box-shadow: 0 0 12px oklch(85% .17 105); }
+  .w-track u { display: block; height: 100%; border-radius: 4px; background: var(--acc); }
   .w-seg { display: flex; gap: 4px; margin-top: 14px; }
   .w-seg i { flex: 1; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .2); }
-  .w-seg i.on { background: oklch(82% .14 var(--h)); box-shadow: 0 0 8px oklch(70% .17 var(--h)); }
+  .w-seg i.on { background: var(--acc); }
   .w-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 0; font-size: 14px; text-align: left; border-top: 1px solid rgb(255 255 255 / .12); }
   .w-head + .w-row { margin-top: 8px; }
-  .w-row i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 0 4px rgb(255 255 255 / .1), 0 0 10px var(--c); }
+  .w-row i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 0 4px rgb(255 255 255 / .08); }
   .w-row b { font-weight: 600; }
   .w-row span { margin-left: auto; color: rgb(255 255 255 / .7); font-size: 13px; white-space: nowrap; }
   .w-row svg { width: 15px; height: 15px; opacity: .6; flex: none; }

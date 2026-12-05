@@ -197,9 +197,9 @@ function home() {
     month: [now.getDate() / 30, `Day ${now.getDate()} of the month`], year: [(now.getMonth() + 1) / 12, `Month ${now.getMonth() + 1} of 12`] }[p];
   const head = (label, ic) => `<div class="w-head"><span>${label}</span>${icon(ic, 2)}</div>`;
   const alertTile = al.length
-    ? `<section class="w wide" style="--h:25"><button class="w-head" data-act="tab:alerts"><span>Needs you · ${al.length}</span><span class="see">See all ${icon('chevR', 2.2)}</span></button>
+    ? `<section class="w wide alert"><button class="w-head" data-act="tab:alerts"><span>Needs you · ${al.length}</span><span class="see">See all ${icon('chevR', 2.2)}</span></button>
         ${al.map(a => `<button class="w-row" data-act="${a.act}"><i style="--c:${a.col}"></i><b>${a.title}</b><span>${esc(a.v)}</span>${icon('chevR', 2)}</button>`).join('')}</section>`
-    : `<button class="w wide calm" style="--h:160" data-act="tab:alerts">${head('Alerts', 'check')}<div class="w-big">All clear</div><div class="w-sub">All machines running smoothly</div></button>`;
+    : `<button class="w wide calm" data-act="tab:alerts">${head('Alerts', 'check')}<div class="w-big">All clear</div><div class="w-sub">All machines running smoothly</div></button>`;
   return `
   <section class="hb">
     <div class="hb-bar"><span class="dark-pill">${LOGO}</span><button class="avatar" data-act="profile" aria-label="Profile">MK</button></div>
@@ -215,19 +215,19 @@ function home() {
 
   <div class="widgets">
     ${alertTile}
-    <button class="w wide" style="--h:265" data-act="tab:sales">${head(`Sales · ${per.cur}`, 'trend')}
+    <button class="w wide" data-act="tab:sales">${head(`Sales · ${per.cur}`, 'trend')}
       <div class="w-big">${nf(t.sold)}<small> sold</small> <em class="${t.soldPrev > t.sold ? 'down' : ''}">${pct((t.sold / t.soldPrev - 1) * 100)}</em></div><div class="w-sub">Average basket ${eur(t.basket, 2)}</div>
       <svg class="w-chart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><path d="${line} L300 70 L0 70Z" class="area"/><path d="${line}" class="ln"/></svg></button>
-    <button class="w" style="--h:160" data-act="tab:machines">${head('Machines', 'machine')}
+    <button class="w" data-act="tab:machines">${head('Machines', 'machine')}
       <div class="w-bars">${MACHINES.map(m => `<i style="background:${ST[status(m)][1]}"></i>`).join('')}</div>
       <div class="w-big">${online()}<small>/${MACHINES.length}</small></div><div class="w-sub">online now</div></button>
-    <button class="w" style="--h:105" data-act="tab:stock">${head('Stock', 'box')}
+    <button class="w" data-act="tab:stock">${head('Stock', 'box')}
       <div class="w-big">${refill || 'All'}</div><div class="w-sub">${refill ? `machine${refill > 1 ? 's' : ''} to refill` : 'stocked up'}</div>
       <div class="w-track"><u style="width:${Math.round(fleet * 100)}%"></u></div><div class="w-sub">Fleet ${Math.round(fleet * 100)}% full</div></button>
-    <button class="w" style="--h:50" data-act="tab:products">${head('Products', 'bottle')}
+    <button class="w" data-act="tab:products">${head('Products', 'bottle')}
       <div class="w-cols">${top5.map((x, i) => `<i class="${i ? '' : 'on'}" style="height:${Math.round(pSold(x, p) / pSold(top5[0], p) * 100)}%"></i>`).join('')}</div>
       <div class="w-big w-name">${esc(best.name.replace(/ \d+ml$/, ''))}</div><div class="w-sub">${nf(pSold(best, p))} sold · best seller</div></button>
-    <button class="w" style="--h:300" data-act="tab:reports">${head(`${per.label} report`, 'doc')}
+    <button class="w" data-act="tab:reports">${head(`${per.label} report`, 'doc')}
       <div class="w-big">${pct(t.change)}</div><div class="w-sub">${per.vs}</div>
       <div class="w-seg">${Array.from({ length: 6 }, (_, i) => `<i class="${i < Math.round(frac * 6) ? 'on' : ''}"></i>`).join('')}</div><div class="w-sub">${progLabel}</div></button>
   </div>
