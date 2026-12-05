@@ -278,12 +278,33 @@
   .tabbar button.on { color: var(--ink); background: #fff; }
   .tabbar button.dot::after { content: ""; position: absolute; top: 7px; left: calc(50% + 6px); width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
 
+  /* intro, like Reference.mp4: logo render plays 0–2.4s (baked into the webp), then the home layers from home-v04.svg
+     zoom in from 1.45x with blur, then the overlay fades to the live app underneath */
+  .intro-ov { position: absolute; inset: 0; z-index: 40; overflow: hidden; display: grid; place-items: center; background: var(--screen); }
+  .intro-ov #introLogo { width: 37%; }
+  .intro-ov .intro-page { position: absolute; top: 0; left: 0; width: 100%; opacity: 0; }
+  .intro .tabbar, .intro #view > :not(.widgets), .intro .widgets > * { opacity: 0; }
+  .intro.go #introLogo { animation: introHide 0s 2.4s forwards; }
+  /* the live layout differs a bit from the design, so dip (design out, then app in) instead of crossfading two layouts;
+     the overlay hides instantly because fading it over the glass tiles leaves a white haze in Chrome */
+  .intro.go .intro-page { animation: introZoom .8s 2.4s cubic-bezier(.16, 1, .3, 1) both, introFade .2s 3.2s ease-in forwards; }
+  .intro.go .intro-ov { animation: introHide 0s 3.4s forwards; }
+  /* fade the glass tiles themselves: opacity on a parent of backdrop-filter renders white in Chrome */
+  .intro.go #view > :not(.widgets), .intro.go .widgets > * { animation: introShow .3s 3.4s ease-out both; }
+  @keyframes introShow { from { opacity: 0; } to { opacity: 1; } }
+  .intro.go .tabbar { animation: introRise .5s 3.45s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes introHide { to { visibility: hidden; } }
+  @keyframes introFade { to { opacity: 0; } }
+  @keyframes introZoom { from { opacity: 1; transform: scale(1.45); filter: blur(14px); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes introRise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
   @media (prefers-reduced-motion: reduce) { *, .sheet { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <div class="phone">
-  <div class="screen">
+  <div class="screen intro">
+    <div class="intro-ov" id="intro"><img class="intro-page" src="img/intro-page.webp" alt=""><img id="introLogo" src="img/intro-logo.webp" alt="Vlex"></div>
     <main class="scroll" id="scroll"><div id="view"></div></main>
 
     <nav class="tabbar" aria-label="Main" id="tabbar">

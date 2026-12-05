@@ -598,5 +598,14 @@ setInterval(() => {
 }, 20000);
 
 renderView();
+
+// intro: start the CSS timeline when the logo webp is loaded, so its baked-in 2.4s stays in sync
+(() => {
+  const scr = $('.screen'), logo = $('#introLogo');
+  const done = () => { scr.classList.remove('intro', 'go'); $('#intro')?.remove(); };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+  const go = () => { if (scr.classList.contains('go')) return; scr.classList.add('go'); setTimeout(done, 4000); };
+  logo.complete ? go() : (logo.addEventListener('load', go), logo.addEventListener('error', go), setTimeout(go, 2000));
+})();
 window.__vlex = { S, ACT, MACHINES, alerts, stack };   // hook for the automated button test
 }
