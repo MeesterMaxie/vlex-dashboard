@@ -14,7 +14,7 @@ let seed = 20261203;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;      // seeded: same sample data every launch
 const pickW = (arr, wf) => { let r = rnd() * sum(arr.map(wf)); return arr.find(x => (r -= wf(x)) < 0) ?? arr[arr.length - 1]; };
 const time = t => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-const C = { lime: '#dcf57e', orange: '#ff7a2f', green: '#4fd39a', red: '#f0786a', blue: '#2b57e1', white: '#f4f2ef', purple: '#8c64b4', muted: '#a19b96' };
+const C = { lime: '#dcf57e', orange: '#ff7a2f', green: '#4fd39a', red: '#f0786a', acc: '#ff8a3d', amber: '#f2c14e', white: '#f4f2ef', purple: '#8c64b4', muted: '#a19b96' };
 
 const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
@@ -77,15 +77,15 @@ const stock = m => sum(m.slots.map(s => s.qty)) / (m.slots.length * CAP);
 const empty = m => m.slots.filter(s => s.qty === 0).length;
 const needs = m => m.slots.filter(s => s.qty < CAP / 2);
 const status = m => m.off ? 'off' : m.maint ? 'maint' : m.issue ? 'issue' : stock(m) < .35 ? 'low' : 'ok';
-const ST = { ok: ['Online', C.green], low: ['Refill soon', C.orange], issue: ['Cooling issue', C.orange], off: ['Offline', C.red], maint: ['Maintenance', C.muted] };
+const ST = { ok: ['Online', C.green], low: ['Refill soon', C.amber], issue: ['Cooling issue', C.amber], off: ['Offline', C.red], maint: ['Maintenance', C.muted] };
 const RANK = { off: 4, issue: 3, low: 2, maint: 1, ok: 0 };
 const online = () => MACHINES.filter(m => !m.off && !m.maint).length;
 
 const alerts = () => MACHINES.flatMap(m => {
   const a = [];
   if (m.off) a.push({ m, k: 0, icon: 'wifi', col: C.red, title: `${m.id} is offline`, sub: `${m.name} · ${m.since}`, btn: 'Check', act: `machine:${m.id}`, v: m.since });
-  if (m.issue === 'cooling') a.push({ m, k: 1, icon: 'temp', col: C.orange, title: `${m.id} is too warm`, sub: `${m.name} · ${m.temp} °C`, btn: 'Check', act: `machine:${m.id}`, v: `${m.temp} °C` });
-  if (!m.off && !m.maint && stock(m) < .35) a.push({ m, k: 2, icon: 'box', col: C.orange, title: `${m.id} needs a refill`, sub: `${m.name} · ${empty(m)} slots empty`, btn: 'Plan', act: `refill:${m.id}`, v: `${Math.round(stock(m) * 100)}% stock` });
+  if (m.issue === 'cooling') a.push({ m, k: 1, icon: 'temp', col: C.amber, title: `${m.id} is too warm`, sub: `${m.name} · ${m.temp} °C`, btn: 'Check', act: `machine:${m.id}`, v: `${m.temp} °C` });
+  if (!m.off && !m.maint && stock(m) < .35) a.push({ m, k: 2, icon: 'box', col: C.amber, title: `${m.id} needs a refill`, sub: `${m.name} · ${empty(m)} slots empty`, btn: 'Plan', act: `refill:${m.id}`, v: `${Math.round(stock(m) * 100)}% stock` });
   return a;
 }).sort((a, b) => a.k - b.k);
 
@@ -114,7 +114,7 @@ const T = p => {
 };
 const mRev = (m, p) => T(p).rev * m.w / MW;
 const pSold = (pr, p) => Math.round(T(p).sold * pr.w / PW);
-const PAY = [['Card', .55, C.white], ['Mobile pay', .28, C.blue], ['Coins', .17, C.orange]];
+const PAY = [['Card', .55, C.white], ['Mobile pay', .28, C.acc], ['Coins', .17, C.amber]];
 MACHINES.forEach(m => { m.week = SERIES.week.now.map(v => v * m.w / MW * (.75 + .5 * rnd())); });
 
 const PAYS = [['Card', 55], ['Google Pay', 16], ['Apple Pay', 12], ['Coins', 17]];
@@ -176,9 +176,9 @@ function chart(s) {
   for (let v = lo; v <= hi + 1e-9; v += step) out += `<text x="0" y="${y(v) + 4}" fill="#a19b96" font-size="10">${fmt(v)}</text>`;
   out += `<rect x="${x(k) - 11}" y="${y(s.now[k]) - 6}" width="22" height="${H - 26 - y(s.now[k]) + 6}" rx="11" fill="url(#pill)"/>`;
   out += `<path d="${smooth(s.prev.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/>`;
-  out += `<path d="${smooth(s.now.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="${C.blue}" stroke-width="2.4"/>`;
-  out += `<circle cx="${x(k)}" cy="${y(s.now[k])}" r="4.5" fill="${C.blue}" stroke="#060814" stroke-width="2"/>`;
-  out += `<rect x="${tx - 30}" y="${y(s.now[k]) - 34}" width="60" height="22" rx="11" fill="#04050c" stroke="rgb(255 255 255 / .15)"/>
+  out += `<path d="${smooth(s.now.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="${C.acc}" stroke-width="2.4"/>`;
+  out += `<circle cx="${x(k)}" cy="${y(s.now[k])}" r="4.5" fill="${C.acc}" stroke="#14110f" stroke-width="2"/>`;
+  out += `<rect x="${tx - 30}" y="${y(s.now[k]) - 34}" width="60" height="22" rx="11" fill="#0d0b0a" stroke="rgb(255 255 255 / .15)"/>
     <text x="${tx}" y="${y(s.now[k]) - 19}" font-size="11" font-weight="600" fill="#fff" text-anchor="middle">${eur(s.now[k], 0)}</text>`;
   s.labels.forEach((d, i) => { if (show(i)) out += `<text x="${x(i)}" y="${H - 6}" fill="${i === k ? '#fff' : '#a19b96'}" font-size="11" text-anchor="middle">${d}</text>`; });
   return out + '</svg>';
@@ -428,7 +428,7 @@ function sheetMachine(m) {
   <div class="bars">${wk.map(v => `<div class="${v === wkMax ? 'top' : ''}" style="height:${v / wkMax * 100}%"></div>`).join('')}</div>
   <div class="axis">${[...'MTWTFSS'].map(d => `<span style="flex:1;text-align:center">${d}</span>`).join('')}</div>
   <p class="label">Slots · ${empty(m)} empty, ${n.length} below half</p>
-  <div class="slots">${m.slots.map(s => { const f = s.qty / CAP, col = f === 0 ? C.red : f < .5 ? C.orange : C.lime;
+  <div class="slots">${m.slots.map(s => { const f = s.qty / CAP, col = f === 0 ? C.red : f < .5 ? C.amber : C.lime;
     return `<div class="slot"><b>${s.p.ini}</b>${s.qty}/${CAP}<i><u style="width:${f * 100}%;background:${col}"></u></i></div>`; }).join('')}</div>
   <div class="actions">
     <button class="btn blue" data-act="refill:${m.id}" ${n.length && !m.off ? '' : 'disabled'}>${icon('box')}${n.length ? `Plan refill · ${sum(n.map(s => CAP - s.qty))} items` : 'Fully stocked'}</button>
@@ -477,7 +477,7 @@ const reportText = () => {
 };
 function sheetSort() {
   return `${sheetHead('Sort products by', '')}${Object.entries(SORTS).map(([k, n]) => `<button class="check" data-act="setsort:${k}">
-    <span style="flex:1;font-weight:500">${n}</span>${k === S.sort ? `<span style="color:var(--blue)">${icon('check', 3).replace('<svg', '<svg style="width:20px;height:20px"')}</span>` : ''}</button>`).join('')}`;
+    <span style="flex:1;font-weight:500">${n}</span>${k === S.sort ? `<span style="color:var(--acc)">${icon('check', 3).replace('<svg', '<svg style="width:20px;height:20px"')}</span>` : ''}</button>`).join('')}`;
 }
 
 function sheetProfile() {
