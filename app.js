@@ -599,13 +599,15 @@ setInterval(() => {
 
 renderView();
 
-// intro: start the CSS timeline when the logo webp is loaded, so its baked-in 2.4s stays in sync
+// intro: play the video once, then show the dashboard; skip it whenever it can't play so the app never gets stuck
 (() => {
-  const scr = $('.screen'), logo = $('#introLogo');
-  const done = () => { scr.classList.remove('intro', 'go'); $('#intro')?.remove(); };
+  const vid = $('#introVid');
+  const done = () => $('#intro')?.remove();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
-  const go = () => { if (scr.classList.contains('go')) return; scr.classList.add('go'); setTimeout(done, 4000); };
-  logo.complete ? go() : (logo.addEventListener('load', go), logo.addEventListener('error', go), setTimeout(go, 2000));
+  vid.addEventListener('ended', () => { vid.classList.add('out'); setTimeout(done, 250); });
+  vid.addEventListener('error', done);
+  vid.play().catch(done);   // e.g. an app shell that blocks autoplay
+  setTimeout(done, 8000);   // video stalled on a slow connection
 })();
 window.__vlex = { S, ACT, MACHINES, alerts, stack };   // hook for the automated button test
 }
