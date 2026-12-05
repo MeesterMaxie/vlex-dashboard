@@ -177,7 +177,7 @@ function chart(s) {
   out += `<rect x="${x(k) - 11}" y="${y(s.now[k]) - 6}" width="22" height="${H - 26 - y(s.now[k]) + 6}" rx="11" fill="url(#pill)"/>`;
   out += `<path d="${smooth(s.prev.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/>`;
   out += `<path d="${smooth(s.now.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="${C.acc}" stroke-width="2.4"/>`;
-  out += `<circle cx="${x(k)}" cy="${y(s.now[k])}" r="4.5" fill="${C.acc}" stroke="#14110f" stroke-width="2"/>`;
+  out += `<circle cx="${x(k)}" cy="${y(s.now[k])}" r="4.5" fill="${C.acc}" stroke="#0d1115" stroke-width="2"/>`;
   out += `<rect x="${tx - 30}" y="${y(s.now[k]) - 34}" width="60" height="22" rx="11" fill="#0d0b0a" stroke="rgb(255 255 255 / .15)"/>
     <text x="${tx}" y="${y(s.now[k]) - 19}" font-size="11" font-weight="600" fill="#fff" text-anchor="middle">${eur(s.now[k], 0)}</text>`;
   s.labels.forEach((d, i) => { if (show(i)) out += `<text x="${x(i)}" y="${H - 6}" fill="${i === k ? '#fff' : '#a19b96'}" font-size="11" text-anchor="middle">${d}</text>`; });
@@ -202,8 +202,9 @@ function home() {
     : `<button class="w wide calm" data-act="tab:alerts">${head('Alerts', 'check')}<div class="w-big">All clear</div><div class="w-sub">All machines running smoothly</div></button>`;
   return `
   <section class="hb">
-    <div class="hb-bar"><span class="dark-pill">${LOGO}</span><button class="avatar" data-act="profile" aria-label="Profile">MK</button></div>
-    <div class="greet"><img class="neo-b" src="img/neo-machine.png" alt="">
+    <div class="hb-bar">${LOGO}<button class="avatar" data-act="profile" aria-label="Profile">MK</button></div>
+    <div class="hb-machines" aria-hidden="true"><img class="neo-r" src="img/neo-refl.png" alt=""><img class="neo" src="img/neo.png" alt=""><img class="txs-r" src="img/turbo-xs-refl.png" alt=""><img class="txs" src="img/turbo-xs.png" alt=""></div>
+    <div class="greet">
       <p class="display">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}<b>Vlex Vending</b></p>
       <small>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
   </section>
