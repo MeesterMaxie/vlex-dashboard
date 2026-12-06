@@ -603,7 +603,7 @@ renderView();
 // Background parallax: the photo is a bit taller than the screen and drifts slowly with the page,
 // reaching its bottom edge exactly when the page is scrolled to the end.
 (() => {
-  const sc = $('#scroll'), screen = sc.parentElement, IMG_RATIO = 914 / 1600, EXTRA = 1.3;   // photo is 130% of screen height
+  const sc = $('#scroll'), screen = sc.parentElement, IMG_RATIO = 828 / 2000, EXTRA = 1.3;   // photo is 130% of screen height
   let raf = 0;
   const update = () => {
     raf = 0;
