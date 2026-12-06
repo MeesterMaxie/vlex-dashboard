@@ -660,8 +660,9 @@ renderView();
     view.style.transformOrigin = `${sc.left + sc.width / 2 - v.left}px ${sc.top + sc.height / 2 - v.top}px`;
     view.classList.add('zoom-in'); intro.classList.add('out');
     app?.statusBar('#777C7F', 500);                     // the home header's top
-        onEnd(view, () => { view.classList.remove('zoom-in'); view.style.transformOrigin = ''; });
-    onEnd(intro, () => intro.remove());
+    let settled = false;   // re-render at the end: Android WebView can leave the glass tiles half-drawn after scaling them
+    const settle = () => { if (settled) return; settled = true; view.classList.remove('zoom-in'); view.style.transformOrigin = ''; intro.remove(); renderView(); };
+    onEnd(view, settle); setTimeout(settle, 1400);   // timer too, in case the WebView drops animationend
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { intro.remove(); app?.statusBar('#777C7F', 0); return; }
   app?.statusBar('#949494', 350);                       // from the dark launch colour to the photo's top, with .intro::before
