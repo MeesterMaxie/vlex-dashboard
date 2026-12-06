@@ -600,5 +600,24 @@ setInterval(() => {
 
 renderView();
 
+// Background parallax: the photo is a bit taller than the screen and drifts slowly with the page,
+// reaching its bottom edge exactly when the page is scrolled to the end.
+(() => {
+  const sc = $('#scroll'), screen = sc.parentElement, IMG_RATIO = 914 / 1600, EXTRA = 1.3;   // photo is 130% of screen height
+  let raf = 0;
+  const update = () => {
+    raf = 0;
+    const W = screen.clientWidth, H = screen.clientHeight, max = sc.scrollHeight - sc.clientHeight;
+    const h = Math.max(H * EXTRA, W / IMG_RATIO);                      // tall enough to move, wide enough to cover
+    screen.style.setProperty('--bg-size', `${Math.ceil(h * IMG_RATIO)}px ${Math.ceil(h)}px`);
+    screen.style.setProperty('--bg-y', `${max > 0 ? Math.min(1, Math.max(0, sc.scrollTop / max)) * 100 : 0}%`);
+  };
+  const queue = () => { if (!raf) raf = requestAnimationFrame(update); };
+  sc.addEventListener('scroll', queue, { passive: true });
+  new ResizeObserver(queue).observe(screen);
+  new ResizeObserver(queue).observe($('#view'));                        // page length changes when the view re-renders
+  update();
+})();
+
 window.__vlex = { S, ACT, MACHINES, alerts, stack };   // hook for the automated button test
 }
