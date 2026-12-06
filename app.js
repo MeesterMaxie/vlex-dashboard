@@ -489,7 +489,7 @@ function sheetProfile() {
   <p class="label">Notifications</p>
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
-  <div class="kv"><span>Version</span><span>0.4 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
+  <div class="kv"><span>Version</span><span>0.6 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
 }
 
 function sheetSearch() {
