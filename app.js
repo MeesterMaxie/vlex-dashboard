@@ -210,29 +210,42 @@ function home() {
   </section>
 
   <div class="widgets">
-    <button class="w wide" data-act="tab:sales">${head(`Sales · ${per.cur}`, 'trend')}
-      <div class="w-big">${nf(t.sold)}<small> sold</small> <em class="${t.soldPrev > t.sold ? 'down' : ''}">${pct((t.sold / t.soldPrev - 1) * 100)}</em></div><div class="w-sub">Average basket ${eur(t.basket, 2)}</div>
-      <div class="w-barchart">${s.map((v, i) => `<i class="${i === sk ? 'on' : ''}" style="height:${Math.round(18 + 82 * (v - lo) / (hi - lo || 1))}%">${i === sk ? `<b>${eur(v, 0)}</b>` : ''}</i>`).join('')}</div>
-      ${s.length <= 12 ? `<div class="w-axis">${labels.map(l => `<span>${l}</span>`).join('')}</div>` : ''}</button>
-    <section class="money">
-    ${seg()}
-    <button class="money-go" data-act="tab:sales">
-      <div class="mrow"><small>${per.eyebrow}</small><div class="val">${eur(t.rev, 0)}</div></div>
-      <div class="foot"><span><b>${nf(t.sold)}</b> sold</span><span><b>${online()}/${MACHINES.length}</b> online</span><span class="${t.change < 0 ? 'down' : 'up'}">${t.change < 0 ? '▼' : '▲'} ${nf(Math.abs(t.change), 1)}% ${per.vs}</span></div>
-    </button>
+    <section class="w wide sales-x${S.salesOpen ? ' open' : ''}">
+      <button class="sx-top" data-act="salesx" aria-expanded="${!!S.salesOpen}" aria-controls="sxMore">
+        <div class="w-head"><span>Sales · ${per.cur}</span><span class="sx-btn" aria-label="Show more">${icon('chevD', 2.2)}</span></div>
+        <div class="sx-row"><div class="w-big">${eur(t.rev, 0)}</div>
+          <div class="w-barchart sx-mini" aria-hidden="true">${s.map((v, i) => `<i class="${i === sk ? 'on' : ''}" style="height:${Math.round(18 + 82 * (v - lo) / (hi - lo || 1))}%"></i>`).join('')}</div></div>
+        <div class="w-sub"><b>${nf(t.sold)}</b> sold · <span class="${t.change < 0 ? 'down' : 'up'}">${t.change < 0 ? '▼' : '▲'} ${nf(Math.abs(t.change), 1)}% ${per.vs}</span></div>
+      </button>
+      <div class="sx-more" id="sxMore"${S.salesOpen ? '' : ' inert'}><div>
+        ${seg()}
+        <div class="w-barchart">${s.map((v, i) => `<i class="${i === sk ? 'on' : ''}" style="height:${Math.round(18 + 82 * (v - lo) / (hi - lo || 1))}%">${i === sk ? `<b>${eur(v, 0)}</b>` : ''}</i>`).join('')}</div>
+        ${s.length <= 12 ? `<div class="w-axis">${labels.map(l => `<span>${l}</span>`).join('')}</div>` : ''}
+        <div class="sx-stats">
+          <div><small>${per.prev}</small><b>${eur(t.prev, 0)}</b></div>
+          <div><small>Products sold</small><b>${nf(t.sold)} <em class="${t.soldPrev > t.sold ? 'down' : ''}">${pct((t.sold / t.soldPrev - 1) * 100)}</em></b></div>
+          <div><small>Average basket</small><b>${eur(t.basket, 2)}</b></div>
+          <div><small>Best ${per.unit}</small><b>${s.length <= 12 ? labels[sk] + ' · ' : ''}${eur(hi, 0)}</b></div>
+        </div>
+        <button class="sx-open" data-act="tab:sales">Open sales ${icon('chevR', 2.2)}</button>
+      </div></div>
     </section>
+    <div class="wrow">
     <button class="w" data-act="tab:machines">${head('Machines', 'machine')}
       <div class="w-bars">${MACHINES.map(m => `<i style="background:${ST[status(m)][1]}"></i>`).join('')}</div>
       <div class="w-big">${online()}<small>/${MACHINES.length}</small></div><div class="w-sub">online now</div></button>
     <button class="w" data-act="tab:stock">${head('Stock', 'box')}
       <div class="w-big">${refill || 'All'}</div><div class="w-sub">${refill ? `machine${refill > 1 ? 's' : ''} to refill` : 'stocked up'}</div>
       <div class="w-track"><u style="width:${Math.round(fleet * 100)}%"></u></div><div class="w-sub">Fleet ${Math.round(fleet * 100)}% full</div></button>
+    </div>
+    <div class="wrow b">
     <button class="w" data-act="tab:products">${head('Products', 'bottle')}
       <div class="w-cols">${top5.map((x, i) => `<i class="${i ? '' : 'on'}" style="height:${Math.round(pSold(x, p) / pSold(top5[0], p) * 100)}%"></i>`).join('')}</div>
       <div class="w-big w-name">${esc(best.name.replace(/ \d+ml$/, ''))}</div><div class="w-sub">${nf(pSold(best, p))} sold · best seller</div></button>
     <button class="w" data-act="tab:reports">${head(`${per.label} report`, 'doc')}
       <div class="w-big">${pct(t.change)}</div><div class="w-sub">${per.vs}</div>
       <div class="w-seg">${Array.from({ length: 6 }, (_, i) => `<i class="${i < Math.round(frac * 6) ? 'on' : ''}"></i>`).join('')}</div><div class="w-sub">${progLabel}</div></button>
+    </div>
     ${alertTile}
   </div>
 
@@ -549,6 +562,7 @@ function copyText(text) {
 const ACT = {
   tab: t => setTab(t),
   period: p => { S.period = p; render(); },
+  salesx: (_, el) => { S.salesOpen = !S.salesOpen; const t = el.closest('.sales-x'); t.classList.toggle('open', S.salesOpen); el.setAttribute('aria-expanded', S.salesOpen); t.querySelector('.sx-more').inert = !S.salesOpen; },
   search: () => { openSheet(sheetSearch); setTimeout(() => $('#q')?.focus(), 350); },
   q: v => { S.q = v; const i = $('#q'); if (i) i.value = v; $('#results').innerHTML = searchResults(); },
   profile: () => openSheet(sheetProfile),
