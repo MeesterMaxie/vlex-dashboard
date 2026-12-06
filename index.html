@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#6f6e72" media="(max-width: 500px)">   <!-- phone: top of the background photo -->
 <meta name="theme-color" content="#0b1018" media="(min-width: 501px)">   <!-- desktop preview: page background -->
 <title>Vlex Dashboard</title>
+<link rel="preload" href="fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
 <style>
+  @font-face { font-family: Manrope; src: url(fonts/Manrope.ttf) format("truetype"); font-weight: 200 800; font-display: swap; }   /* bundled: phones don't ship Manrope (SIL Open Font License) */
   :root {
     /* frosted-glass + yellow style (reference: smart-home dashboard). Background photo: .screen::before */
     --bg: #0b1018; --screen: #141b26; --sheet: #2a3038;
@@ -14,7 +16,7 @@
     --text: #ffffff; --muted: rgb(255 255 255 / .62);
     --acc: #ffee00; --on-acc: #111111; --lime: #dcf57e; --orange: #ff7a2f; --amber: #ff9f43; --green: #4fd39a; --red: #f0786a; --ink: #111111;   /* amber = warnings, kept orange so it never looks like the yellow accent */
     --r: 28px; --pad: 18px; --r-in: 10px;   /* concentric: inner radius = 28 - 18 = 10, used by every surface inside a card or sheet */
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;   /* SamsungOne on Galaxy */
+    --sans: Manrope, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --head: var(--sans);   /* one sans everywhere, medium weights */
   }
   * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -70,22 +72,18 @@
 
   /* home: glass header, tiles, recents */
   .scroll.flush { padding-top: 0; }
-  .hb { --r: 36px; --pad: 18px; position: relative; margin: 0 -16px 18px; padding: max(22px, calc(env(safe-area-inset-top) + 10px)) var(--pad) var(--pad);
+  .hb { --r: 36px; --pad: 18px; position: relative; margin: 0 -16px 18px; padding: max(22px, calc(env(safe-area-inset-top) + 10px)) var(--pad) 12px;
     border-radius: 0 0 var(--r) var(--r); overflow: hidden; border-bottom: 1px solid var(--edge);
     background: var(--glass); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
   .hb-bar { position: relative; z-index: 1; display: flex; align-items: flex-start; }
   .hb-bar .mark { width: 46px; height: 36px; }
 
   .hb .avatar { width: 64px; height: 44px; border-radius: 999px; margin-left: auto; box-shadow: none; }
-  .greet { position: relative; z-index: 1; margin: 26px 0 6px; }
-  .greet p { font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
-  .greet p b { font-weight: 400; display: block; }
-  .greet small { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
-  .hb-machines img { position: absolute; pointer-events: none; }
-  .hb-machines .neo-r { right: 87px; top: 177px; height: 73px; opacity: .5; }
-  .hb-machines .neo { right: 88px; top: 95px; height: 90px; }
-  .hb-machines .txs-r { right: 39px; top: 191px; height: 142px; opacity: .5; }
-  .hb-machines .txs { right: 41px; top: 68px; height: 134px; }
+  .greet { position: relative; z-index: 1; margin: 30px 0 0; }
+  .greet p { font-size: 30px; line-height: .87; letter-spacing: -.045em; }   /* tracking + leading from home-v08.svg */
+  .greet p b { font-weight: 400; display: block; letter-spacing: -.08em; word-spacing: .15em; }
+  .greet small { display: block; font-size: 11px; color: var(--muted); margin-top: 30px; }
+  .hb-machines img { position: absolute; top: 0; right: 0; width: 390px; height: auto; pointer-events: none; }   /* machines.svg is the full 390-wide home artboard from Affinity: pinned top-right so the machines land where they were placed */
   /* combined sales + revenue tile; expands in place and pushes the tiles below down */
   .sx-top { display: block; width: 100%; text-align: left; color: inherit; }
   .sx-btn { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .14); color: #fff; }

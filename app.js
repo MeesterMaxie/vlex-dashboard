@@ -207,9 +207,9 @@ function home() {
   return `
   <section class="hb">
     <div class="hb-bar">${LOGO}<button class="avatar" data-act="profile" aria-label="Profile">MK</button></div>
-    <div class="hb-machines" aria-hidden="true"><img class="neo-r" src="img/neo-refl.png" alt=""><img class="neo" src="img/neo.png" alt=""><img class="txs-r" src="img/turbo-xs-refl.png" alt=""><img class="txs" src="img/turbo-xs.png" alt=""></div>
+    <div class="hb-machines" aria-hidden="true"><img src="img/machines.svg" alt="" width="390" height="1164"></div>
     <div class="greet">
-      <p class="display">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}<b>Vlex Vending</b></p>
+      <p class="display">${h < 12 ? 'Good Morning' : h < 18 ? 'Good Afternoon' : 'Good Evening'}<b>Max Kunst</b></p>
       <small>${new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
   </section>
 
@@ -502,11 +502,11 @@ function sheetSort() {
 function sheetProfile() {
   const pref = (k, title, sub) => `<div class="check"><span style="flex:1"><span style="display:block;font-weight:500">${title}</span><span class="muted" style="font-size:12px">${sub}</span></span>
     <button class="toggle" data-act="pref:${k}" aria-pressed="${!!S.prefs[k]}" aria-label="${title}"></button></div>`;
-  return `${sheetHead('Max', 'Owner · Vlex Vending', '<div class="avatar" style="width:52px;height:52px;font-size:16px">MK</div>')}
+  return `${sheetHead('Max Kunst', 'Owner · Vlex Vending', '<div class="avatar" style="width:52px;height:52px;font-size:16px">MK</div>')}
   <p class="label">Notifications</p>
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
-  <div class="kv"><span>Version</span><span>0.6 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
+  <div class="kv"><span>Version</span><span>0.7 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
 }
 
 function sheetSearch() {
