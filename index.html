@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1115">
+<meta name="theme-color" content="#141b26">
 <title>Vlex Dashboard</title>
 <style>
   :root {
     /* smoked-glass tokens: see 02. Design Concept/design-system/tokens.css */
-    --bg: #0a0d10; --screen: #0d1115; --sheet: #191d23;   /* cool neutral, from the edited home-v04.svg */
-    --glass: rgb(255 255 255 / .07); --glass-2: rgb(255 255 255 / .11); --edge: rgb(255 255 255 / .14);
-    --text: #f5f2ee; --muted: rgb(245 242 238 / .56);
-    --acc: #ff8a3d; --lime: #dcf57e; --orange: #ff7a2f; --amber: #f2c14e; --green: #4fd39a; --red: #f0786a; --ink: #161310;
+    /* frosted-glass + yellow style (reference: smart-home dashboard). Background photo goes in .bg */
+    --bg: #0b1018; --screen: #141b26; --sheet: #2a3038;
+    --glass: rgb(196 204 216 / .16); --glass-2: rgb(255 255 255 / .12); --edge: rgb(255 255 255 / .12);
+    --text: #ffffff; --muted: rgb(255 255 255 / .62);
+    --acc: #ffee00; --on-acc: #111111; --lime: #dcf57e; --orange: #ff7a2f; --amber: #ff9f43; --green: #4fd39a; --red: #f0786a; --ink: #111111;   /* amber = warnings, kept orange so it never looks like the yellow accent */
     --r: 28px; --pad: 18px;      /* inner radius = 28 - 18 = 10 */
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;   /* SamsungOne on Galaxy */
-    --head: "Helvetica Neue", Helvetica, system-ui, Roboto, sans-serif;
+    --head: var(--sans);   /* one sans everywhere, medium weights */
   }
   * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
@@ -33,7 +34,7 @@
   .phone { width: 390px; height: min(844px, calc(100dvh - 40px)); border-radius: 54px; padding: 10px; background: #020306; box-shadow: 0 0 0 1px var(--edge), 0 40px 80px rgb(0 0 0 / .55); }
   .screen { position: relative; height: 100%; border-radius: 44px; background: var(--screen); overflow: hidden; display: flex; flex-direction: column; isolation: isolate; }
   .screen::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    background: radial-gradient(300px 320px at 90% 8%, #11141a, transparent 70%), radial-gradient(260px 280px at 5% 35%, #11141a, transparent 70%), radial-gradient(320px 280px at 90% 75%, #11141a, transparent 70%); }
+    background: linear-gradient(rgb(8 12 20 / .62), rgb(8 12 20 / .38) 45%, rgb(8 12 20 / .55)), url(img/bg.jpg) center / cover no-repeat, #1d2b40; }   /* photo from 02. Design Concept/Dashboard Background.png; overlay keeps text readable */
   .scroll { flex: 1; overflow-y: auto; padding: 14px 16px 110px; scrollbar-width: none; overscroll-behavior: contain; }
   .scroll::-webkit-scrollbar, .sheet::-webkit-scrollbar { display: none; }
   @media (max-width: 500px) {
@@ -52,10 +53,10 @@
   .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
   .icon-btn svg { width: 19px; height: 19px; }
   .avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 500; font-size: 13px;
-    background: radial-gradient(circle at 35% 30%, #ffb070, #6b3a1c); color: #fff; box-shadow: 0 0 0 3px rgb(255 255 255 / .08); }
+    background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); color: #fff; }
 
   /* glass cards */
-  .glass { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%); }
+  .glass { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
   .card { border-radius: var(--r); padding: var(--pad); margin-bottom: 12px; display: block; width: 100%; text-align: left; }
   .head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
   .head h2 { font-size: 15px; font-weight: 500; }
@@ -68,8 +69,8 @@
   /* home (design B): gradient header, needs-you list, category tiles, recents */
   .scroll.flush { padding-top: 0; }
   .hb { --r: 36px; --pad: 18px; position: relative; margin: 0 -16px 18px; padding: max(22px, calc(env(safe-area-inset-top) + 10px)) var(--pad) var(--pad);
-    border-radius: 0 0 var(--r) var(--r); overflow: hidden; border-bottom: 1px solid rgb(208 208 208 / .14);
-    background: linear-gradient(180deg, rgb(28 28 28 / .32), rgb(49 49 49 / .16) 30%, rgb(85 85 85 / .05) 60%, transparent 88%), rgb(255 255 255 / .14); }
+    border-radius: 0 0 var(--r) var(--r); overflow: hidden; border-bottom: 1px solid var(--edge);
+    background: var(--glass); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
   .hb-bar { position: relative; z-index: 1; display: flex; align-items: flex-start; }
   .hb-bar .mark { width: 46px; height: 36px; }
 
@@ -84,14 +85,14 @@
   .hb-machines .txs-r { right: 39px; top: 191px; height: 142px; opacity: .5; }
   .hb-machines .txs { right: 41px; top: 68px; height: 134px; }
   /* concentric: 36 - 18 = 18; one step lighter than the header (dark-mode depth) */
-  .money { grid-column: span 2; border-radius: 28px; background: rgb(255 255 255 / .11); backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%); padding: 6px; }
+  .money { grid-column: span 2; border-radius: 28px; background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); padding: 6px; }
   /* same surface and radius as the tiles; switch inside: 28 - 6 = 22, its buttons 22 - 4 = 18 */
-  .money .seg { margin: 0; border: 0; border-radius: 22px; background: rgb(255 255 255 / .05); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .money .seg { margin: 0; border: 0; border-radius: 22px; background: rgb(0 0 0 / .18); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .money .seg button { height: 34px; border-radius: 18px; }
   .money-go { display: block; width: 100%; text-align: left; padding: 14px 12px 10px; border-radius: 22px; }
   .money .mrow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .money small { font-size: 13px; color: var(--muted); }
-  .money .val { font: 400 36px/1 var(--sans); letter-spacing: -.02em; white-space: nowrap; }
+  .money .val { font: 500 36px/1 var(--sans); letter-spacing: -.02em; white-space: nowrap; }
   .money .foot { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--edge); font-size: 12px; color: var(--muted); white-space: nowrap; }
   .money .foot b { color: #fff; font-weight: 500; }
   .up { color: var(--green); } .down { color: var(--red); }
@@ -110,22 +111,27 @@
   .widgets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
   /* one neutral surface for every tile; colour only for data (blue accent) and status. Needs-you is the single tile that stands out */
   .w { --r: 28px; --pad: 16px; position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 168px; padding: var(--pad); border-radius: var(--r); text-align: left;
-    color: #fff; border: 0; background: rgb(255 255 255 / .11); backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%); }
+    color: #fff; border: 1px solid var(--edge); background: var(--glass); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
   .w.alert { --acc: oklch(72% .15 25); }
   .w.wide { grid-column: span 2; min-height: 0; }
   .w-head { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); text-align: left; }
   .w-head > svg { width: 18px; height: 18px; margin-left: auto; }
   .w-head .see { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; text-transform: none; letter-spacing: 0; font-size: 12px; }
   .w-head .see svg { width: 14px; height: 14px; }
-  .w-big { font: 400 34px/1.05 var(--sans); letter-spacing: -.02em; margin-top: auto; padding-top: 12px; white-space: nowrap; }
+  .w-big { font: 500 32px/1.05 var(--sans); letter-spacing: -.02em; margin-top: auto; padding-top: 12px; white-space: nowrap; }
   .w-big small { font-size: 18px; font-weight: 600; opacity: .6; }
   .w-big em { font-style: normal; font-size: 13px; font-weight: 600; vertical-align: 6px; padding: 3px 8px; border-radius: 999px; background: rgb(79 211 154 / .18); color: var(--green); }
   .w-big em.down { background: rgb(240 120 106 / .18); color: var(--red); }
   .w-name { font-size: 22px; overflow: hidden; text-overflow: ellipsis; }
   .w-sub { font-size: 12px; color: rgb(255 255 255 / .7); margin-top: 4px; }
-  .w-chart { display: block; width: calc(100% + 2 * var(--pad)); height: 70px; margin: 10px calc(-1 * var(--pad)) calc(-1 * var(--pad)); }
-  .w-chart .ln { fill: none; stroke: var(--acc); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-  .w-chart .area { fill: var(--acc); fill-opacity: .14; }
+  /* bar chart: grey bars, the best one yellow with its value (as in the reference) */
+  .w-barchart { display: flex; align-items: flex-end; gap: 4px; height: 74px; margin-top: 14px; }
+  .w-barchart i { flex: 1; position: relative; border-radius: 4px; background: rgb(255 255 255 / .22); }
+  .w-barchart i.on { background: var(--acc); }
+  .w-barchart b { position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / .35); white-space: nowrap; }
+  .w-axis { display: flex; gap: 4px; margin-top: 6px; font-size: 10px; color: var(--muted); }
+  .w-axis span { flex: 1; text-align: center; }
+
   .w-bars { display: flex; gap: 3px; height: 30px; margin-top: 14px; }
   .w-bars i { flex: 1; border-radius: 3px; }
   .w-cols { display: flex; align-items: flex-end; gap: 5px; height: 38px; margin-top: 12px; }
@@ -147,11 +153,11 @@
   /* segmented control + chips */
   .seg { display: flex; border-radius: 999px; padding: 4px; margin: 0 0 12px; }
   .seg button { flex: 1; height: 36px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted); transition: .2s; }
-  .seg button.on { background: #fff; color: var(--ink); }
+  .seg button.on { background: rgb(255 255 255 / .2); color: var(--text); }
   .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--edge); font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .chip.on { background: #fff; color: var(--ink); border-color: #fff; }
+  .chip.on { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
 
   /* alerts */
   .alert { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--glass-2); }
@@ -230,7 +236,7 @@
   .btn { height: 48px; border-radius: 14px; padding: 0 18px; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
   .btn.white { background: #fff; color: var(--ink); }
   .btn.ghost { background: var(--glass-2); border: 1px solid var(--edge); }
-  .btn.blue { background: var(--acc); color: #fff; }
+  .btn.blue { background: var(--acc); color: var(--on-acc); }
   .btn svg { width: 17px; height: 17px; }
   .actions { display: grid; gap: 8px; margin-top: 18px; }
   .actions.two { grid-template-columns: 1fr 1fr; }
@@ -241,11 +247,12 @@
   .banner b { font-weight: 500; display: block; font-size: 14px; color: var(--text); }
   .check { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; border-top: 1px solid var(--edge); text-align: left; }
   .box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid rgb(255 255 255 / .3); display: grid; place-items: center; flex: none; }
-  .box.on { background: var(--acc); border-color: var(--acc); }
+  .box.on { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
   .box svg { width: 14px; height: 14px; }
   .toggle { width: 48px; height: 28px; border-radius: 14px; background: rgb(255 255 255 / .16); position: relative; flex: none; transition: .2s; }
   .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: .2s; }
   .toggle[aria-pressed=true] { background: var(--acc); }
+  .toggle[aria-pressed=true]::after { background: var(--on-acc); }
   .toggle[aria-pressed=true]::after { transform: translateX(20px); }
   .search { position: relative; margin-bottom: 14px; }
   .search svg { position: absolute; left: 14px; top: 15px; width: 18px; height: 18px; color: var(--muted); }
@@ -272,10 +279,11 @@
 
   /* floating tab bar with labels */
   .tabbar { position: absolute; left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; z-index: 10;
-    padding: 8px; border-radius: 28px; background: rgb(40 34 30 / .62); border: 1px solid var(--edge); backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%); }
-  .tabbar button { flex: 1; display: grid; justify-items: center; gap: 3px; padding: 8px 0 6px; border-radius: 20px; font-size: 11px; color: var(--muted); position: relative; }
-  .tabbar svg { width: 22px; height: 22px; }
-  .tabbar button.on { color: var(--ink); background: #fff; }
+    padding: 8px; border-radius: 28px; background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%); }
+  .tabbar button { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 4px 0; border-radius: 20px; font-size: 11px; color: var(--muted); position: relative; }
+  .tabbar svg { width: 22px; height: 22px; padding: 9px; box-sizing: content-box; border-radius: 50%; }
+  .tabbar button.on { color: var(--text); }
+  .tabbar button.on svg { background: var(--acc); color: var(--on-acc); }
   .tabbar button.dot::after { content: ""; position: absolute; top: 7px; left: calc(50% + 6px); width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
 
   /* intro: plays the Reference.mp4 render itself, then hands over to the live dashboard */

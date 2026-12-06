@@ -14,7 +14,7 @@ let seed = 20261203;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;      // seeded: same sample data every launch
 const pickW = (arr, wf) => { let r = rnd() * sum(arr.map(wf)); return arr.find(x => (r -= wf(x)) < 0) ?? arr[arr.length - 1]; };
 const time = t => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-const C = { lime: '#dcf57e', orange: '#ff7a2f', green: '#4fd39a', red: '#f0786a', acc: '#ff8a3d', amber: '#f2c14e', white: '#f4f2ef', purple: '#8c64b4', muted: '#a19b96' };
+const C = { lime: '#dcf57e', orange: '#ff7a2f', green: '#4fd39a', red: '#f0786a', acc: '#ffee00', amber: '#ff9f43', white: '#f4f2ef', purple: '#8c64b4', muted: '#a19b96' };
 
 const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
@@ -177,7 +177,7 @@ function chart(s) {
   out += `<rect x="${x(k) - 11}" y="${y(s.now[k]) - 6}" width="22" height="${H - 26 - y(s.now[k]) + 6}" rx="11" fill="url(#pill)"/>`;
   out += `<path d="${smooth(s.prev.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/>`;
   out += `<path d="${smooth(s.now.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="${C.acc}" stroke-width="2.4"/>`;
-  out += `<circle cx="${x(k)}" cy="${y(s.now[k])}" r="4.5" fill="${C.acc}" stroke="#0d1115" stroke-width="2"/>`;
+  out += `<circle cx="${x(k)}" cy="${y(s.now[k])}" r="4.5" fill="${C.acc}" stroke="#141b26" stroke-width="2"/>`;
   out += `<rect x="${tx - 30}" y="${y(s.now[k]) - 34}" width="60" height="22" rx="11" fill="#0d0b0a" stroke="rgb(255 255 255 / .15)"/>
     <text x="${tx}" y="${y(s.now[k]) - 19}" font-size="11" font-weight="600" fill="#fff" text-anchor="middle">${eur(s.now[k], 0)}</text>`;
   s.labels.forEach((d, i) => { if (show(i)) out += `<text x="${x(i)}" y="${H - 6}" fill="${i === k ? '#fff' : '#a19b96'}" font-size="11" text-anchor="middle">${d}</text>`; });
@@ -190,7 +190,7 @@ function home() {
   const best = [...PRODUCTS].sort((a, b) => pSold(b, p) - pSold(a, p))[0];
   const refill = MACHINES.filter(m => !m.off && !m.maint && stock(m) < .35).length;
   const s = SERIES[p].now, lo = Math.min(...s), hi = Math.max(...s);
-  const line = smooth(s.map((v, i) => [i / (s.length - 1) * 300, 10 + (1 - (v - lo) / (hi - lo || 1)) * 50]));
+  const sk = s.indexOf(hi), labels = SERIES[p].labels;
   const fleet = sum(MACHINES.map(stock)) / MACHINES.length, top5 = [...PRODUCTS].sort((a, b) => pSold(b, p) - pSold(a, p)).slice(0, 5);
   const now = new Date(), dow = (now.getDay() + 6) % 7 + 1;
   const [frac, progLabel] = { today: [now.getHours() / 24, `${now.getHours()}:00 of 24:00`], week: [dow / 7, `Day ${dow} of 7`],
@@ -220,7 +220,8 @@ function home() {
     ${alertTile}
     <button class="w wide" data-act="tab:sales">${head(`Sales · ${per.cur}`, 'trend')}
       <div class="w-big">${nf(t.sold)}<small> sold</small> <em class="${t.soldPrev > t.sold ? 'down' : ''}">${pct((t.sold / t.soldPrev - 1) * 100)}</em></div><div class="w-sub">Average basket ${eur(t.basket, 2)}</div>
-      <svg class="w-chart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><path d="${line} L300 70 L0 70Z" class="area"/><path d="${line}" class="ln"/></svg></button>
+      <div class="w-barchart">${s.map((v, i) => `<i class="${i === sk ? 'on' : ''}" style="height:${Math.round(18 + 82 * (v - lo) / (hi - lo || 1))}%">${i === sk ? `<b>${eur(v, 0)}</b>` : ''}</i>`).join('')}</div>
+      ${s.length <= 12 ? `<div class="w-axis">${labels.map(l => `<span>${l}</span>`).join('')}</div>` : ''}</button>
     <button class="w" data-act="tab:machines">${head('Machines', 'machine')}
       <div class="w-bars">${MACHINES.map(m => `<i style="background:${ST[status(m)][1]}"></i>`).join('')}</div>
       <div class="w-big">${online()}<small>/${MACHINES.length}</small></div><div class="w-sub">online now</div></button>
