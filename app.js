@@ -210,6 +210,10 @@ function home() {
   </section>
 
   <div class="widgets">
+    <button class="w wide" data-act="tab:sales">${head(`Sales · ${per.cur}`, 'trend')}
+      <div class="w-big">${nf(t.sold)}<small> sold</small> <em class="${t.soldPrev > t.sold ? 'down' : ''}">${pct((t.sold / t.soldPrev - 1) * 100)}</em></div><div class="w-sub">Average basket ${eur(t.basket, 2)}</div>
+      <div class="w-barchart">${s.map((v, i) => `<i class="${i === sk ? 'on' : ''}" style="height:${Math.round(18 + 82 * (v - lo) / (hi - lo || 1))}%">${i === sk ? `<b>${eur(v, 0)}</b>` : ''}</i>`).join('')}</div>
+      ${s.length <= 12 ? `<div class="w-axis">${labels.map(l => `<span>${l}</span>`).join('')}</div>` : ''}</button>
     <section class="money">
     ${seg()}
     <button class="money-go" data-act="tab:sales">
@@ -217,11 +221,6 @@ function home() {
       <div class="foot"><span><b>${nf(t.sold)}</b> sold</span><span><b>${online()}/${MACHINES.length}</b> online</span><span class="${t.change < 0 ? 'down' : 'up'}">${t.change < 0 ? '▼' : '▲'} ${nf(Math.abs(t.change), 1)}% ${per.vs}</span></div>
     </button>
     </section>
-    ${alertTile}
-    <button class="w wide" data-act="tab:sales">${head(`Sales · ${per.cur}`, 'trend')}
-      <div class="w-big">${nf(t.sold)}<small> sold</small> <em class="${t.soldPrev > t.sold ? 'down' : ''}">${pct((t.sold / t.soldPrev - 1) * 100)}</em></div><div class="w-sub">Average basket ${eur(t.basket, 2)}</div>
-      <div class="w-barchart">${s.map((v, i) => `<i class="${i === sk ? 'on' : ''}" style="height:${Math.round(18 + 82 * (v - lo) / (hi - lo || 1))}%">${i === sk ? `<b>${eur(v, 0)}</b>` : ''}</i>`).join('')}</div>
-      ${s.length <= 12 ? `<div class="w-axis">${labels.map(l => `<span>${l}</span>`).join('')}</div>` : ''}</button>
     <button class="w" data-act="tab:machines">${head('Machines', 'machine')}
       <div class="w-bars">${MACHINES.map(m => `<i style="background:${ST[status(m)][1]}"></i>`).join('')}</div>
       <div class="w-big">${online()}<small>/${MACHINES.length}</small></div><div class="w-sub">online now</div></button>
@@ -234,6 +233,7 @@ function home() {
     <button class="w" data-act="tab:reports">${head(`${per.label} report`, 'doc')}
       <div class="w-big">${pct(t.change)}</div><div class="w-sub">${per.vs}</div>
       <div class="w-seg">${Array.from({ length: 6 }, (_, i) => `<i class="${i < Math.round(frac * 6) ? 'on' : ''}"></i>`).join('')}</div><div class="w-sub">${progLabel}</div></button>
+    ${alertTile}
   </div>
 
   <h2 class="sec">Recently opened</h2>
