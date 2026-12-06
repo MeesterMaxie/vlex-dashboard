@@ -600,15 +600,5 @@ setInterval(() => {
 
 renderView();
 
-// intro: play the video once, then show the dashboard; skip it whenever it can't play so the app never gets stuck
-(() => {
-  const vid = $('#introVid');
-  const done = () => $('#intro')?.remove();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
-  vid.addEventListener('ended', () => { vid.classList.add('out'); setTimeout(done, 250); });
-  vid.addEventListener('error', done);
-  vid.play().catch(done);   // e.g. an app shell that blocks autoplay
-  setTimeout(done, 8000);   // video stalled on a slow connection
-})();
 window.__vlex = { S, ACT, MACHINES, alerts, stack };   // hook for the automated button test
 }
