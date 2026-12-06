@@ -147,7 +147,7 @@ const dot = m => `<span class="status" style="--c:${ST[status(m)][1]}" aria-labe
 const stockBar = m => { const lvl = Math.round(stock(m) * 10), col = ST[status(m)][1] === C.green ? C.lime : ST[status(m)][1];
   return `<div class="stock" aria-label="Stock ${Math.round(stock(m) * 100)}%">${Array.from({ length: 10 }, (_, i) => `<span style="${i < lvl ? 'background:' + col : ''}"></span>`).join('')}</div>`; };
 const LOGO = `<svg class="mark" viewBox="338 0 512 384" aria-label="Vlex"><path fill="#fff" d="M514.114,252.59L421.593,283.97L508.708,238.77L562.644,210.784L585.389,268.799L710.102,101.214L551.898,183.301L497.947,211.287L338.03,294.267L491.059,193.695L542.681,159.784L785.045,0.512L849.952,0.512L815.846,46.348L607.765,325.941L565.238,383.079L542.846,325.941L514.114,252.59Z"/><path fill="#fff" d="M415.404,0.512L480.313,0.512L524.716,113.9L598.359,88.384L519.184,140.406L519.187,140.39L480.222,166.003L415.404,0.512Z"/></svg>`;
-const pageHead = (title, sub) => `<header class="page"><button class="icon-btn back" data-act="tab:home" aria-label="Back to home">${icon('chevL', 1.8)}</button><div><h1 class="display">${title}</h1><p class="muted">${sub}</p></div>
+const pageHead = (title, sub) => `<header class="page"><button class="icon-btn back" data-act="back" aria-label="Back">${icon('chevL', 1.8)}</button><div><h1 class="display">${title}</h1><p class="muted">${sub}</p></div>
   <button class="icon-btn ml-auto" data-act="search" aria-label="Search">${icon('search', 1.8)}</button><button class="avatar" data-act="profile" aria-label="Profile">MK</button></header>`;
 const machineRow = (m, right) => `<button class="row" data-act="machine:${m.id}">
   <div class="thumb">${dot(m)}</div>
@@ -506,7 +506,7 @@ function sheetProfile() {
   <p class="label">Notifications</p>
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
-  <div class="kv"><span>Version</span><span>0.7 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
+  <div class="kv"><span>Version</span><span>0.8 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
 }
 
 function sheetSearch() {
@@ -541,18 +541,27 @@ function renderSheet(fresh) {
 }
 const render = () => { renderView(); renderSheet(); };
 
+// History: one entry per page (tab + list/map view) and per open sheet, so the phone's back button retraces every step.
+// Sheets are functions, which history.state can't hold, so each entry's open sheets are kept in snaps[depth].
 let sheetOpener = null;
-function openSheet(fn) { if (!stack.length) sheetOpener = document.activeElement; stack.push(fn); history.pushState({ sheet: stack.length }, ''); renderSheet(true); $('#sheet').focus({ preventScroll: true }); }
+const snaps = [[]];
+const depth = () => history.state?.d || 0;
+function record() { const d = depth() + 1; snaps[d] = stack.slice(); history.pushState({ tab: S.tab, mview: S.mview, d }, ''); }
+history.replaceState({ tab: S.tab, mview: S.mview, d: 0 }, '');
+function openSheet(fn) { if (!stack.length) sheetOpener = document.activeElement; stack.push(fn); record(); renderSheet(true); $('#sheet').focus({ preventScroll: true }); }
 const closeSheet = () => history.back();               // popstate does the closing, so the phone's back button behaves the same
-function setTab(t) {
-  if (t === S.tab) { $('#scroll').scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  if (t === 'home') { history.back(); return; }        // other tabs sit one step above home in history
-  if (S.tab === 'home') history.pushState({ tab: t }, '');
-  S.tab = t; $('#scroll').scrollTop = 0; renderView();
+function setTab(t, mview = S.mview) {
+  if (t === S.tab && mview === S.mview && !stack.length) { $('#scroll').scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (t === 'home' && depth()) { history.go(-depth()); return; }   // Home tab: jump straight back to the first page
+  stack.length = 0; S.tab = t; S.mview = mview; record();
+  $('#scroll').scrollTop = 0; renderSheet(); renderView();
 }
 addEventListener('popstate', () => {
-  if (stack.length) { stack.pop(); renderSheet(true); renderView(); }
-  else if (S.tab !== 'home') { S.tab = 'home'; $('#scroll').scrollTop = 0; renderView(); }
+  const st = history.state || { tab: 'home', mview: S.mview, d: 0 }, pageChanged = st.tab !== S.tab || st.mview !== S.mview;
+  stack.splice(0, stack.length, ...(snaps[st.d] || []));
+  S.tab = st.tab; S.mview = st.mview;
+  if (pageChanged) $('#scroll').scrollTop = 0;
+  renderView(); renderSheet(true);
 });
 
 let toastTimer;
@@ -572,6 +581,7 @@ const ACT = {
   q: v => { S.q = v; const i = $('#q'); if (i) i.value = v; $('#results').innerHTML = searchResults(); },
   profile: () => openSheet(sheetProfile),
   report: p => { if (p) S.period = p; remember('report:' + S.period, icon('doc', 1.8), PER[S.period].label + ' report'); setTab('reports'); renderView(); },
+  back: () => history.back(),
   sort: () => openSheet(sheetSort),
   setsort: k => { S.sort = k; renderView(); closeSheet(); },
   machine: id => { remember('machine:' + id, id, M(id).name); openSheet(() => sheetMachine(M(id))); },
@@ -585,8 +595,8 @@ const ACT = {
     if (n) { resolved(`${id} refilled · ${n} items`); toast(`${id} refilled · ${n} items`); }
     closeSheet();
   },
-  map: () => { S.mview = 'map'; setTab('machines'); renderView(); },   // re-render: Map can be tapped while already on the machine list
-  mview: v => { S.mview = v; renderView(); },
+  map: () => setTab('machines', 'map'),
+  mview: v => setTab('machines', v),
   mfilter: f => { S.mfilter = f; renderView(); },
   payf: f => { S.payf = f; S.salesN = 10; renderView(); },
   more: () => { S.salesN += 10; renderView(); },
