@@ -442,22 +442,13 @@ const REMEMBER = 'vlex-remember';
 const remembered = () => { try { return sessionStorage.getItem(REMEMBER) !== '0'; } catch { return true; } };
 const app = window.VlexApp?.getItem ? { getItem: k => window.VlexApp.getItem(k), setItem: (k, v) => window.VlexApp.setItem(k, v), removeItem: k => window.VlexApp.removeItem(k) } : null;
 const store = () => remembered() ? app || localStorage : sessionStorage;
-// TEMPORARY sign-in diagnostics: a short log kept across relaunches, shown under the sign-in form. Remove once remember me is confirmed on the phone.
-const DBG = 'vlex-debug', where = () => store() === app ? 'app' : store() === localStorage ? 'local' : 'session';
-const dbgRead = () => { try { return JSON.parse((app ? app.getItem(DBG) : localStorage.getItem(DBG)) || '[]'); } catch { return []; } };
-const dbg = m => { const s = JSON.stringify([...dbgRead(), new Date().toLocaleTimeString(LOCALE) + ' ' + m].slice(-60)); try { app ? app.setItem(DBG, s) : localStorage.setItem(DBG, s); } catch {} };
-const peek = (s, k) => { try { const v = s?.getItem(k); if (v == null) return `none (${v === null ? 'null' : typeof v})`; const j = JSON.parse(v); return 'yes, expires ' + new Date(j.expires_at * 1000).toLocaleTimeString(LOCALE); } catch (e) { return 'unreadable: ' + e.message; } };
 const authStore = {
   getItem: k => { try { return store().getItem(k); } catch { return null; } },
-  setItem: (k, v) => { try { store().setItem(k, v); dbg(`saved ${k.replace(/^sb-\w+-/, '')} -> ${where()}`); } catch (e) { dbg('save failed: ' + e.message); } },   // token refreshes land in the same place as the sign-in
-  removeItem: k => { dbg(`removed ${k.replace(/^sb-\w+-/, '')}`); for (const s of [app, localStorage, sessionStorage]) try { s?.removeItem(k); } catch {} },
+  setItem: (k, v) => { try { store().setItem(k, v); } catch {} },   // token refreshes land in the same place as the sign-in
+  removeItem: k => { for (const s of [app, localStorage, sessionStorage]) try { s?.removeItem(k); } catch {} },
 };
 const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase
-  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storage: authStore, persistSession: true,
-      debug: (m, ...a) => /error|remove|recover|refresh|lock/i.test(m) && dbg('supabase: ' + String(m).slice(0, 90) + (a.length ? ' ' + JSON.stringify(a).slice(0, 80) : '')) } }) : null;
-{ const k = sb && `sb-${new URL(CFG.supabaseUrl).hostname.split('.')[0]}-auth-token`;
-  dbg(`--- launch · app storage: ${app ? 'yes' : 'NO (old app or browser)'} · remember: ${remembered() ? 'on' : 'off'}`);
-  if (k) dbg(`stored session · app: ${app ? peek(app, k) : '-'} · local: ${peek(localStorage, k)} · session: ${peek(sessionStorage, k)}`); }
+  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storage: authStore, persistSession: true } }) : null;
 const AUTH = {
   // mode: [title, text, fields [name, label, type, autocomplete], button, links [mode, label]]
   signin: ['Sign in', 'Welcome back', [['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'current-password']], 'Sign in', [['reset', 'Forgot password'], ['signup', 'New here? Sign up']]],
@@ -470,11 +461,10 @@ const authHero = back => `<div class="a-hero">${back ? `<button class="a-back" t
 function loginPage() {
   S.auth ||= 'start';
   const why = sb ? '' : !CFG.supabaseUrl ? 'Sign-in is not set up yet' : 'Sign-in needs an internet connection';
-  const dbgBox = `<details class="dbg"><summary>Sign-in diagnostics</summary><pre>${esc(dbgRead().join('\n'))}</pre><button class="link" type="button" data-act="dbgcopy">Copy</button></details>`;
   const card = (back, body) => `<div class="a-card glass">${authHero(back)}<div class="a-body">${body}</div></div>`;
   if (S.auth === 'start') return `<div class="auth">${card('', `<h1>Vlex dashboard</h1><p>Sales, stock and alerts for your vending machines, wherever you are</p>
       <p class="auth-msg" role="alert">${why}</p>`)}
-    <div class="a-cta"><button class="pill light" type="button" data-act="auth:signin">Sign in</button><button class="pill dark" type="button" data-act="auth:signup">Sign up</button></div>${dbgBox}</div>`;
+    <div class="a-cta"><button class="pill light" type="button" data-act="auth:signin">Sign in</button><button class="pill dark" type="button" data-act="auth:signup">Sign up</button></div></div>`;
   if (S.auth === 'sent') return `<div class="auth">${card('start', `<h1>Check your inbox</h1><p>We sent a link to <b>${esc(S.authEmail)}</b>. Open it to confirm your account, then sign in here</p>`)}
     <div class="a-cta"><button class="pill light" type="button" data-act="auth:signin">Sign in</button></div></div>`;
   const [title, sub, fields, btn, links] = AUTH[S.auth];
@@ -483,7 +473,7 @@ function loginPage() {
       ${S.auth === 'signin' ? `<label class="remember"><input type="checkbox" name="remember"${remembered() ? ' checked' : ''}><span>Remember me</span></label>` : ''}
       <p class="auth-msg" role="alert">${why}</p>
       ${links.length ? `<div class="a-links">${links.map(([m, l]) => `<button class="link" type="button" data-act="auth:${m}">${l}</button>`).join('')}</div>` : ''}`)}
-    <div class="a-cta"><button class="pill light" type="submit"${sb ? '' : ' disabled'}>${btn}</button></div></form>${S.auth === 'signin' ? dbgBox : ''}</div>`;
+    <div class="a-cta"><button class="pill light" type="submit"${sb ? '' : ' disabled'}>${btn}</button></div></form></div>`;
 }
 function showApp() {
   if (S.recovery) S.auth = 'newpass'; else if (S.auth === 'newpass') S.auth = 'signin';
@@ -590,7 +580,6 @@ document.addEventListener('submit', async e => {
     if (S.auth === 'signin') {
       try { f.elements.remember.checked ? sessionStorage.removeItem(REMEMBER) : sessionStorage.setItem(REMEMBER, '0'); } catch {}   // before signing in, so the session is saved in the right place
       ({ error } = await sb.auth.signInWithPassword({ email, password }));
-      dbg(`sign in (remember ${f.elements.remember.checked ? 'on' : 'off'}): ${error ? error.message : 'ok'}`);
     }
     else if (S.auth === 'signup') {
       let data;
@@ -609,7 +598,6 @@ document.addEventListener('submit', async e => {
   if (document.contains(btn)) { btn.disabled = false; btn.textContent = label; }   // signed in: showApp already replaced the form
 });
 sb?.auth.onAuthStateChange((event, session) => {
-  dbg(`event ${event} · ${session ? 'signed in, expires ' + new Date(session.expires_at * 1000).toLocaleTimeString(LOCALE) : 'no session'}`);
   if (event === 'PASSWORD_RECOVERY') S.recovery = true;
   const was = S.user?.id; S.user = session?.user ?? null;
   if (S.user?.id !== was) { S.tab = 'home'; S.data = 'idle'; MACHINES.length = 0; }
@@ -815,8 +803,7 @@ const ACT = {
   close: () => closeSheet(),
   reload: () => loadMachines(),
   auth: mode => { S.auth = mode; showApp(); $('#auth input')?.focus(); },
-  dbgcopy: () => copyText(dbgRead().join('\n')),
-  signout: async () => { dbg('sign out tapped'); await sb?.auth.signOut(); toast('Signed out'); },
+  signout: async () => { await sb?.auth.signOut(); toast('Signed out'); },
 };
 
 document.addEventListener('click', e => {
