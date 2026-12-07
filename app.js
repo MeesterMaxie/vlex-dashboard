@@ -450,30 +450,30 @@ const authStore = {
 const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase
   ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storage: authStore, persistSession: true } }) : null;
 const AUTH = {
-  // mode: [title, text, fields [name, label, type, autocomplete], button, links [mode, label]]
-  signin: ['Sign in', 'Welcome back', [['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'current-password']], 'Sign in', [['reset', 'Forgot password'], ['signup', 'New here? Sign up']]],
-  signup: ['Sign up', 'Create your Vlex account', [['name', 'Name', 'text', 'name'], ['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'new-password']], 'Create account', [['signin', 'Have an account? Sign in']]],
-  reset: ['Reset password', 'We email you a link to set a new one', [['email', 'Email', 'email', 'email']], 'Send reset link', [['signin', 'Back to sign in']]],
-  newpass: ['Set a new password', 'At least 8 characters', [['password', 'New password', 'password', 'new-password']], 'Save password', []],
+  // mode: [title, text, fields [name, placeholder, type, autocomplete], button, [question, mode, link]]
+  signin: ['Sign in', 'Welcome back. Sign in to your account', [['email', 'E-mail address', 'email', 'email'], ['password', 'Password', 'password', 'current-password']], 'Sign in', ['Don’t have an account?', 'signup', 'Sign up']],
+  signup: ['Sign up', 'Create an account to follow your machines', [['name', 'Name', 'text', 'name'], ['email', 'E-mail address', 'email', 'email'], ['password', 'Password, at least 8 characters', 'password', 'new-password']], 'Create account', ['Already have an account?', 'signin', 'Sign in']],
+  reset: ['Reset password', 'We email you a link to set a new one', [['email', 'E-mail address', 'email', 'email']], 'Send reset link', ['Remembered it?', 'signin', 'Sign in']],
+  newpass: ['New password', 'Choose a password of at least 8 characters', [['password', 'New password', 'password', 'new-password']], 'Save password', null],
 };
-const authHero = back => `<div class="a-hero">${back ? `<button class="a-back" type="button" data-act="auth:${back}" aria-label="Back">${icon('chevL')}</button>` : ''}
-  <div class="a-chips"><span>${icon('trend')}Live sales</span><span>${icon('box')}Stock alerts</span></div></div>`;
+const BACK = { signin: 'start', signup: 'start', sent: 'start', reset: 'signin' };   // where Back goes from each sign-in screen
 function loginPage() {
   S.auth ||= 'start';
   const why = sb ? '' : !CFG.supabaseUrl ? 'Sign-in is not set up yet' : 'Sign-in needs an internet connection';
-  const card = (back, body) => `<div class="a-card glass">${authHero(back)}<div class="a-body">${body}</div></div>`;
-  if (S.auth === 'start') return `<div class="auth">${card('', `<h1>Vlex dashboard</h1><p>Sales, stock and alerts for your vending machines, wherever you are</p>
-      <p class="auth-msg" role="alert">${why}</p>`)}
-    <div class="a-cta"><button class="pill light" type="button" data-act="auth:signin">Sign in</button><button class="pill dark" type="button" data-act="auth:signup">Sign up</button></div></div>`;
-  if (S.auth === 'sent') return `<div class="auth">${card('start', `<h1>Check your inbox</h1><p>We sent a link to <b>${esc(S.authEmail)}</b>. Open it to confirm your account, then sign in here</p>`)}
-    <div class="a-cta"><button class="pill light" type="button" data-act="auth:signin">Sign in</button></div></div>`;
-  const [title, sub, fields, btn, links] = AUTH[S.auth];
-  return `<div class="auth"><form id="auth" novalidate>${card(S.auth === 'newpass' ? '' : S.auth === 'reset' ? 'signin' : 'start', `<h1>${title}</h1><p>${sub}</p>
-      ${fields.map(([id, label, type, ac]) => `<label class="field"><span>${label}</span><input name="${id}" type="${type}" autocomplete="${ac}" required${ac === 'new-password' ? ' minlength="8" placeholder="At least 8 characters"' : ''}${id === 'email' ? ` value="${esc(S.authEmail || '')}"` : ''}></label>`).join('')}
-      ${S.auth === 'signin' ? `<label class="remember"><input type="checkbox" name="remember"${remembered() ? ' checked' : ''}><span>Remember me</span></label>` : ''}
-      <p class="auth-msg" role="alert">${why}</p>
-      ${links.length ? `<div class="a-links">${links.map(([m, l]) => `<button class="link" type="button" data-act="auth:${m}">${l}</button>`).join('')}</div>` : ''}`)}
-    <div class="a-cta"><button class="pill light" type="submit"${sb ? '' : ' disabled'}>${btn}</button></div></form></div>`;
+  const top = `<div class="a-top"><span class="brand">${LOGO}Vlex</span>${BACK[S.auth] ? `<button type="button" data-act="auth:${BACK[S.auth]}">Back</button>` : ''}</div>`;
+  const msg = `<p class="auth-msg" role="alert">${why}</p>`;
+  if (S.auth === 'start') return `<div class="auth"><div class="a-card glass">${top}<h1>Welcome</h1><p class="sub">Sales, stock and alerts for your Vlex vending machines</p>${msg}
+    <button class="a-btn" type="button" data-act="auth:signin">Sign in</button><button class="a-btn" type="button" data-act="auth:signup">Sign up</button></div></div>`;
+  if (S.auth === 'sent') return `<div class="auth"><div class="a-card glass">${top}<h1>Check your inbox</h1>
+    <p class="sub">We sent a link to <b>${esc(S.authEmail)}</b>. Open it to confirm your account, then sign in here</p>
+    <button class="a-btn" type="button" data-act="auth:signin">Sign in</button></div></div>`;
+  const [title, sub, fields, btn, alt] = AUTH[S.auth];
+  return `<div class="auth"><form class="a-card glass" id="auth" novalidate>${top}<h1>${title}</h1><p class="sub">${sub}</p>
+    <div class="a-fields">${fields.map(([id, ph, type, ac]) => `<input name="${id}" type="${type}" placeholder="${ph}" aria-label="${ph}" autocomplete="${ac}" required${ac === 'new-password' ? ' minlength="8"' : ''}${id === 'email' ? ` value="${esc(S.authEmail || '')}"` : ''}>`).join('')}</div>
+    ${S.auth === 'signin' ? `<div class="a-row"><label class="remember"><input type="checkbox" name="remember"${remembered() ? ' checked' : ''}><span>Remember me</span></label><button class="u" type="button" data-act="auth:reset">Forgot password</button></div>` : ''}
+    ${msg}
+    <button class="a-btn" type="submit"${sb ? '' : ' disabled'}>${btn}</button>
+    ${alt ? `<p class="a-alt">${alt[0]} <button class="u" type="button" data-act="auth:${alt[1]}">${alt[2]}</button></p>` : ''}</form></div>`;
 }
 function showApp() {
   if (S.recovery) S.auth = 'newpass'; else if (S.auth === 'newpass') S.auth = 'signin';
@@ -746,7 +746,7 @@ function setTab(t) {
   stack.length = 0; S.tab = t; record();
   $('#scroll').scrollTop = 0; renderSheet(); renderView();
 }
-window.vlexBack = () => { if (scanStop) { scanStop(); return true; } if (!inApp() && ['signin', 'signup', 'reset', 'sent'].includes(S.auth)) { S.auth = S.auth === 'reset' ? 'signin' : 'start'; showApp(); return true; } if (depth() > 0) { history.back(); return true; } return false; };   // Android back button, see MainActivity
+window.vlexBack = () => { if (scanStop) { scanStop(); return true; } if (!inApp() && BACK[S.auth]) { S.auth = BACK[S.auth]; showApp(); return true; } if (depth() > 0) { history.back(); return true; } return false; };   // Android back button, see MainActivity
 addEventListener('popstate', () => {
   scanStop?.();   // back button closes the scanner
   const st = history.state || { tab: 'home', d: 0 }, pageChanged = st.tab !== S.tab;
