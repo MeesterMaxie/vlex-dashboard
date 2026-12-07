@@ -9,7 +9,6 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const LOCALE = 'en-IE';   // English text, euro amounts: €4,826 · €2.50
 const DAY1 = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: 'narrow' }));   // 1 Jan 2024 is a Monday
 const MON1 = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString(LOCALE, { month: 'narrow' }));
-const tc = s => s.replace(/\b\w/g, c => c.toUpperCase());   // Title Case for headings built from data ('This week' -> 'This Week')
 const nf = (n, d = 0) => Number(n).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 const eur = (n, d = Math.abs(n) >= 100 ? 0 : 2) => Number(n).toLocaleString(LOCALE, { style: 'currency', currency: 'EUR', minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = n => (n >= 0 ? '+' : '−') + nf(Math.abs(n), 1) + '%';
@@ -18,7 +17,7 @@ let seed = 20261203;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;      // seeded: same sample data every launch
 const pickW = (arr, wf) => { let r = rnd() * sum(arr.map(wf)); return arr.find(x => (r -= wf(x)) < 0) ?? arr[arr.length - 1]; };
 const time = t => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
-const C = { lime: '#dcf57e', orange: '#ff7a2f', green: '#4fd39a', red: '#f0786a', acc: '#ffee00', amber: '#ff9f43', white: '#f4f2ef', purple: '#8c64b4', muted: '#a19b96' };
+const C = { lime: '#dcf57e', orange: '#ff7a2f', green: '#4fd39a', red: '#f0786a', acc: '#ffee00', amber: '#ff9f43', white: '#f4f2ef', muted: '#a19b96' };
 
 const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
@@ -38,7 +37,7 @@ const ICON = {
   bell: '<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
 };
-const icon = (k, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+const icon = (k, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 const smooth = p => p.reduce((d, [x, y], i) => {
   if (!i) return `M${x} ${y}`;
   const [x0, y0] = p[i - 2] || p[i - 1], [x1, y1] = p[i - 1], [x3, y3] = p[i + 1] || [x, y];
@@ -54,7 +53,7 @@ const PRODUCTS = [
   ['lp', 'LP', "Lay's Paprika", 'Snacks', 2.00, 10], ['dn', 'DN', 'Doritos Nacho', 'Snacks', 2.20, 6], ['po', 'PO', 'Pringles Original', 'Snacks', 2.50, 5],
   ['sb', 'SB', 'Spa Blauw 500ml', 'Healthy', 1.50, 13], ['pb', 'PB', 'Protein bar', 'Healthy', 2.80, 4], ['aj', 'AJ', 'Apple juice 250ml', 'Healthy', 1.90, 3],
 ].map(([id, ini, name, cat, price, w]) => ({ id, ini, name, cat, price, w }));
-const CAT = { 'Soft drinks': C.lime, Snacks: C.orange, Candy: C.white, Healthy: C.purple };
+const CAT = { 'Soft drinks': C.lime, Snacks: C.orange, Candy: C.white, Healthy: C.muted };
 const PW = sum(PRODUCTS.map(p => p.w));
 const P = id => PRODUCTS.find(p => p.id === id);
 
@@ -183,14 +182,14 @@ function chart(s) {
   out += `<path d="${smooth(s.now.map((v, i) => [x(i), y(v)]))}" fill="none" stroke="${C.acc}" stroke-width="2.4"/>`;
   out += `<circle cx="${x(k)}" cy="${y(s.now[k])}" r="4.5" fill="${C.acc}" stroke="#141b26" stroke-width="2"/>`;
   out += `<rect x="${tx - 30}" y="${y(s.now[k]) - 34}" width="60" height="22" rx="11" fill="#0d0b0a" stroke="rgb(255 255 255 / .15)"/>
-    <text x="${tx}" y="${y(s.now[k]) - 19}" font-size="11" font-weight="600" fill="#fff" text-anchor="middle">${eur(s.now[k], 0)}</text>`;
+    <text x="${tx}" y="${y(s.now[k]) - 19}" font-size="11" font-weight="500" fill="#fff" text-anchor="middle">${eur(s.now[k], 0)}</text>`;
   s.labels.forEach((d, i) => { if (show(i)) out += `<text x="${x(i)}" y="${H - 6}" fill="${i === k ? '#fff' : '#a19b96'}" font-size="11" text-anchor="middle">${d}</text>`; });
   return out + '</svg>';
 }
 
 /* ---------------- pages ---------------- */
 function home() {
-  const p = S.period, t = T(p), per = PER[p], al = alerts(), h = new Date().getHours();
+  const p = S.period, t = T(p), per = PER[p], al = alerts();
   const best = [...PRODUCTS].sort((a, b) => pSold(b, p) - pSold(a, p))[0];
   const refill = MACHINES.filter(m => !m.off && !m.maint && stock(m) < .35).length;
   const s = SERIES[p].now, lo = Math.min(...s), hi = Math.max(...s);
@@ -199,9 +198,9 @@ function home() {
   const now = new Date(), dow = (now.getDay() + 6) % 7 + 1;
   const [frac, progLabel] = { today: [now.getHours() / 24, `${now.getHours()}:00 of 24:00`], week: [dow / 7, `Day ${dow} of 7`],
     month: [now.getDate() / 30, `Day ${now.getDate()} of the month`], year: [(now.getMonth() + 1) / 12, `Month ${now.getMonth() + 1} of 12`] }[p];
-  const head = (label, ic) => `<div class="w-head"><span>${label}</span>${icon(ic, 2)}</div>`;
+  const head = (label, ic) => `<div class="w-head"><span>${label}</span>${icon(ic)}</div>`;
   const alertTile = al.length
-    ? `<section class="w wide w-alert"><button class="w-head" data-act="tab:alerts"><span>Needs you · ${al.length}</span><span class="see">See All ${icon('chevR', 2.2)}</span></button>
+    ? `<section class="w wide w-alert"><button class="w-head" data-act="tab:alerts"><span>Needs you · ${al.length}</span><span class="see">See all ${icon('chevR')}</span></button>
         ${al.map(a => `<button class="w-row" data-act="${a.act}"><i style="--c:${a.col}"></i><b>${a.title}</b><span>${esc(a.v)}</span>${icon('chevR', 2)}</button>`).join('')}</section>`
     : `<button class="w wide calm" data-act="tab:alerts">${head('Alerts', 'check')}<div class="w-big">All clear</div><div class="w-sub">All machines running smoothly</div></button>`;
   return `
@@ -209,14 +208,14 @@ function home() {
     <div class="hb-bar">${LOGO}<button class="avatar" data-act="profile" aria-label="Profile">MK</button></div>
     <div class="hb-machines" aria-hidden="true"><img src="img/machines.svg" alt="" width="390" height="1164"></div>
     <div class="greet">
-      <p class="display">${h < 12 ? 'Good Morning' : h < 18 ? 'Good Afternoon' : 'Good Evening'}<b>Max Kunst</b></p>
-      <small>${new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
+      <p class="display">${now.toLocaleDateString(LOCALE, { weekday: 'long' })}<b>${now.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}</b></p>
+      <small>Max Kunst · ${online()} of ${MACHINES.length} machines online</small></div>
   </section>
 
   <div class="widgets">
     <section class="w wide sales-x${S.salesOpen ? ' open' : ''}">
       <button class="sx-top" data-act="salesx" aria-expanded="${!!S.salesOpen}" aria-controls="sxMore">
-        <div class="w-head"><span>Sales · ${per.cur}</span><span class="sx-btn" aria-label="Show more">${icon('chevD', 2.2)}</span></div>
+        <div class="w-head"><span>Sales · ${per.cur.toLowerCase()}</span><span class="sx-btn" aria-label="Show more">${icon('chevD')}</span></div>
         <div class="sx-row"><div class="w-big">${eur(t.rev, 0)}</div>
           <div class="w-barchart sx-mini" aria-hidden="true">${s.map((v, i) => `<i class="${i === sk ? 'on' : ''}" style="height:${Math.round(18 + 82 * (v - lo) / (hi - lo || 1))}%"></i>`).join('')}</div></div>
         <div class="w-sub"><b>${nf(t.sold)}</b> sold · <span class="${t.change < 0 ? 'down' : 'up'}">${t.change < 0 ? '▼' : '▲'} ${nf(Math.abs(t.change), 1)}% ${per.vs}</span></div>
@@ -231,7 +230,7 @@ function home() {
           <div><small>Average basket</small><b>${eur(t.basket, 2)}</b></div>
           <div><small>Best ${per.unit}</small><b>${s.length <= 12 ? labels[sk] + ' · ' : ''}${eur(hi, 0)}</b></div>
         </div>
-        <button class="sx-open" data-act="tab:sales">Open Sales ${icon('chevR', 2.2)}</button>
+        <button class="sx-open" data-act="tab:sales">Open sales ${icon('chevR')}</button>
       </div></div>
     </section>
     <div class="wrow">
@@ -253,7 +252,7 @@ function home() {
     ${alertTile}
   </div>
 
-  <h2 class="sec">Recently Opened</h2>
+  <h2 class="sec">Recently opened</h2>
   <div class="recent">${S.recent.map(r => `<button class="rchip" data-act="${r.act}"><span>${r.ini}</span>${esc(r.label)}</button>`).join('')}</div>
   <p class="sample">Sample data · test version</p>`;
 }
@@ -268,7 +267,7 @@ function productsPage() {
   ${seg()}
   <button class="card glass best" data-act="product:${best.id}">
     <div>
-      <h2>Best Seller</h2>
+      <h2>Best seller</h2>
       <div class="best-trend">${wave(0, '#fff')}${delta(6)}</div>
       <div class="big">${eur(pSold(best, p) * best.price, 0)}</div>
       <p class="muted" style="font-size:12px">${nf(pSold(best, p))} sold ${per.cur.toLowerCase()}</p>
@@ -280,14 +279,14 @@ function productsPage() {
     </svg><span>${esc(best.name)}</span></div>
   </button>
   <section class="card glass">
-    <div class="head"><h2>Sales by Category</h2></div>
+    <div class="head"><h2>Sales by category</h2></div>
     <div class="donut-row">
       <div class="donut"><svg viewBox="0 0 128 128" aria-hidden="true">${donut}</svg><div class="c"><b>${nf(catTotal)}</b><span class="muted">items</span></div></div>
       <div class="rows">${cats.map(([c, v]) => `<div><i style="background:${CAT[c]}"></i><span>${c}</span><span>${Math.round(v / catTotal * 100)}%</span></div>`).join('')}</div>
     </div>
   </section>
   <section class="card glass">
-    <div class="head"><h2>All Products</h2><button class="select" data-act="sort">${SORTS[S.sort]} ${icon('chevD')}</button></div>
+    <div class="head"><h2>All products</h2><button class="select" data-act="sort">${SORTS[S.sort]} ${icon('chevD')}</button></div>
     ${sortedProducts().map(productRow).join('')}
   </section>`;
 }
@@ -298,19 +297,19 @@ function reportsPage() {
   return `${pageHead('Reports', `${per.cur} · ${per.vs}`)}
   ${seg()}
   <section class="card glass">
-    <div class="head"><h2>${tc(per.cur)} Summary</h2></div>
+    <div class="head"><h2>${per.cur} summary</h2></div>
     ${reportText().map(([k, v]) => `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}
-    <div class="actions"><button class="btn primary" data-act="copy">${icon('copy')}Copy Summary</button></div>
+    <div class="actions"><button class="btn primary" data-act="copy">${icon('copy')}Copy summary</button></div>
   </section>
   <section class="card glass">
-    <div class="head"><h2>Compared with ${tc(per.prev)}</h2></div>
+    <div class="head"><h2>Compared with ${per.prev.toLowerCase()}</h2></div>
     <div class="grid2" style="margin:0">
       ${t2('Revenue', eur(t.rev, 0), t.change)}${t2('Products sold', nf(t.sold), (t.sold / t.soldPrev - 1) * 100)}
       ${t2('Average basket', eur(t.basket, 2), (t.basket / t.basketPrev - 1) * 100)}${t2('Per machine', eur(t.rev / MACHINES.length, 0))}
     </div>
   </section>
   <section class="card glass">
-    <div class="head"><h2>Peak Hours</h2><span class="ml-auto muted" style="font-size:13px">${p === 'today' ? 'Today' : 'Average per day'}</span></div>
+    <div class="head"><h2>Peak hours</h2><span class="ml-auto muted" style="font-size:13px">${p === 'today' ? 'Today' : 'Average per day'}</span></div>
     <div class="display" style="font-size:22px">${String(6 + hk).padStart(2, '0')}:00 – ${String(7 + hk).padStart(2, '0')}:00</div>
     <p class="muted" style="font-size:13px;margin:2px 0 14px">Busiest hour · ${nf(hs[hk])} sales</p>
     <div class="hours">${hs.map((v, i) => `<div class="${i === hk ? 'peak' : ''}" style="height:${v / hs[hk] * 100}%"></div>`).join('')}</div>
@@ -326,7 +325,7 @@ function machinesPage() {
   <div class="seg glass"><button class="${S.mview === 'list' ? 'on' : ''}" data-act="mview:list">List</button><button class="${S.mview === 'map' ? 'on' : ''}" data-act="mview:map">Map</button></div>
   ${S.mview === 'map' ? mapView() : `
   <div class="chips">${Object.keys(groups).map(k => `<button class="chip ${k === S.mfilter ? 'on' : ''}" data-act="mfilter:${k}">${names[k]} · ${groups[k].length}</button>`).join('')}</div>
-  ${list.length ? list.map(m => machineRow(m)).join('') : `<div class="card glass empty"><b>No machines here</b>Try another filter.</div>`}`}`;
+  ${list.length ? list.map(m => machineRow(m)).join('') : `<div class="card glass empty"><b>No machines here</b>Try another filter</div>`}`}`;
 }
 
 function mapView() {
@@ -347,14 +346,14 @@ function mapView() {
     return `<g data-act="${c.ms.length > 1 ? 'city:' + c.cities.join('|') : 'machine:' + c.ms[0].id}" role="button" tabindex="0" aria-label="${label}, ${c.ms.length} machines" style="cursor:pointer">
       <circle cx="${c.x}" cy="${c.y}" r="${r + 8}" fill="transparent"/>
       <circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-opacity=".6" ${c.away ? 'stroke-dasharray="3 3"' : ''}/>
-      <text x="${c.x}" y="${c.y + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${c.ms.length}</text>
+      <text x="${c.x}" y="${c.y + 4}" text-anchor="middle" font-size="12" font-weight="500" fill="#fff">${c.ms.length}</text>
       <text x="${left ? c.x - r - 6 : c.x + r + 6}" y="${c.y + 4}" text-anchor="${left ? 'end' : 'start'}" font-size="11" fill="#a19b96">${label}</text></g>`;
   }).join('');
   return `<div class="map card glass" style="padding:0"><svg viewBox="0 0 ${W} ${H}" aria-label="Machine map">
       <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="rgb(255 255 255 / .08)"/></pattern>
-      <linearGradient id="sea" x1="0" x2="1"><stop offset="0" stop-color="rgb(43 87 225 / .22)"/><stop offset="1" stop-color="rgb(43 87 225 / 0)"/></linearGradient></defs>
+      <linearGradient id="sea" x1="0" x2="1"><stop offset="0" stop-color="rgb(255 255 255 / .06)"/><stop offset="1" stop-color="rgb(255 255 255 / 0)"/></linearGradient></defs>
       <rect width="${W}" height="${H}" fill="url(#dots)"/><rect width="70" height="${H}" fill="url(#sea)"/>
-      <text x="12" y="40" font-size="11" fill="#a19b96" font-style="italic">North Sea</text>${pins}</svg></div>
+      <text x="12" y="40" font-size="11" fill="#a19b96">North Sea</text>${pins}</svg></div>
     <div class="chips" style="margin-top:4px">${['ok', 'low', 'off', 'maint'].map(k => `<span class="chip" style="display:inline-flex;align-items:center;gap:6px"><span class="status" style="--c:${ST[k][1]};width:8px;height:8px"></span>${ST[k][0]}</span>`).join('')}</div>
     <p class="sample">Tap a city to see its machines</p>`;
 }
@@ -370,7 +369,7 @@ function salesPage() {
     <div class="fig">${chart(SERIES[p])}</div>
   </section>
   <section class="card glass">
-    <div class="head"><h2>How Customers Pay</h2></div>
+    <div class="head"><h2>How customers pay</h2></div>
     <div class="split">${PAY.map(([, f, col]) => `<span style="flex:${f};background:${col}"></span>`).join('')}</div>
     ${PAY.map(([n, f, col]) => `<div class="kv"><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${col};margin-right:8px"></i>${n}</span><span>${Math.round(f * 100)}% · ${eur(t.rev * f, 0)}</span></div>`).join('')}
   </section>
@@ -378,7 +377,7 @@ function salesPage() {
     <div class="head"><h2>Transactions</h2><span class="ml-auto" style="font-size:12px;color:var(--green)">● Live</span></div>
     <div class="chips">${[['all', 'All'], ['card', 'Card'], ['mobile', 'Mobile pay'], ['coins', 'Coins']].map(([k, n]) => `<button class="chip ${k === S.payf ? 'on' : ''}" data-act="payf:${k}">${n}</button>`).join('')}</div>
     <div id="txlist">${list.slice(0, S.salesN).map(saleRow).join('') || '<div class="empty">No transactions</div>'}</div>
-    ${list.length > S.salesN ? `<button class="more" data-act="more">Show More</button>` : ''}
+    ${list.length > S.salesN ? `<button class="more" data-act="more">Show more</button>` : ''}
   </section>`;
 }
 
@@ -394,7 +393,7 @@ function stockPage() {
     <div class="t2 glass" style="grid-column:span 2"><small>Items needed to refill everything below half</small><b>${toFill} items</b></div>
   </div>
   <section class="card glass">
-    <div class="head"><h2>Lowest Stock First</h2></div>
+    <div class="head"><h2>Lowest stock first</h2></div>
     ${byLow.map(m => { const n = needs(m).length, reach = !m.off;
       return `<div class="row" data-act="machine:${m.id}" role="button" tabindex="0">
         <div class="thumb">${dot(m)}</div>
@@ -402,8 +401,8 @@ function stockPage() {
         ${n && reach ? `<button class="go" data-act="refill:${m.id}">Refill</button>` : `<button class="go ghost" disabled>${n ? 'Offline' : 'Full'}</button>`}</div>`; }).join('')}
   </section>
   <section class="card glass">
-    <div class="head"><h2>Most Needed Products</h2></div>
-    ${need.length ? need.map(([p, n]) => `<button class="row" data-act="product:${p.id}"><div class="thumb">${p.ini}</div><div><div class="name">${esc(p.name)}</div><div class="facts"><span>${p.cat}</span></div></div><div class="num">${n}<small>items</small></div></button>`).join('') : '<div class="empty"><b>Everything is stocked</b>No slots below half.</div>'}
+    <div class="head"><h2>Most needed products</h2></div>
+    ${need.length ? need.map(([p, n]) => `<button class="row" data-act="product:${p.id}"><div class="thumb">${p.ini}</div><div><div class="name">${esc(p.name)}</div><div class="facts"><span>${p.cat}</span></div></div><div class="num">${n}<small>items</small></div></button>`).join('') : '<div class="empty"><b>Everything is stocked</b>No slots below half</div>'}
   </section>`;
 }
 
@@ -412,14 +411,14 @@ function alertsPage() {
   return `${pageHead('Alerts', al.length ? `${al.length} open` : 'All clear')}
   <section class="card glass">
     <div class="head"><h2>Open</h2></div>
-    ${al.length ? al.map(alertRow).join('') : `<div class="empty"><b>All machines running smoothly</b>New problems will show up here.</div>`}
+    ${al.length ? al.map(alertRow).join('') : `<div class="empty"><b>All machines running smoothly</b>New problems will show up here</div>`}
   </section>
   <section class="card glass">
-    <div class="head"><h2>Resolved Today</h2></div>
+    <div class="head"><h2>Resolved today</h2></div>
     ${S.resolved.length ? S.resolved.map(r => `<div class="kv"><span>${icon('check')}</span><span style="flex:1;text-align:left;font-weight:400">${esc(r.text)}</span><span class="muted" style="font-weight:400">${time(r.t)}</span></div>`).join('').replace(/<svg/g, '<svg style="width:16px;height:16px;color:var(--green);vertical-align:-3px"')
-      : '<div class="empty">Nothing resolved yet today.</div>'}
+      : '<div class="empty">Nothing resolved yet today</div>'}
   </section>
-  <button class="more glass" data-act="profile" style="border-radius:20px">Notification Settings</button>`;
+  <button class="more glass" data-act="profile" style="border-radius:20px">Notification settings</button>`;
 }
 
 const PAGES = { home, machines: machinesPage, sales: salesPage, stock: stockPage, products: productsPage, reports: reportsPage, alerts: alertsPage };
@@ -435,9 +434,9 @@ function sheetMachine(m) {
   const st = status(m), p = S.period, wk = m.week, wkMax = Math.max(...wk), n = needs(m);
   let banner = '';
   if (m.off) banner = `<div class="banner" style="background:rgb(240 120 106 / .12)"><div><b>Offline since ${m.since}</b><p>No connection with the machine. Sales and stock are not updating.</p></div>
-    ${busyBtn(m.id, 'primary', `fix:${m.id}`, 'Try to Reconnect', 'Connecting…', 'wifi')}</div>`;
+    ${busyBtn(m.id, 'primary', `fix:${m.id}`, 'Try to reconnect', 'Connecting…', 'wifi')}</div>`;
   else if (m.issue === 'cooling') banner = `<div class="banner" style="background:rgb(255 122 47 / .12)"><div><b>Too warm: ${m.temp} °C</b><p>Target is 4–6 °C. Drinks may not be cold enough.</p></div>
-    ${busyBtn(m.id, 'primary', `fix:${m.id}`, 'Run Cooling Check', 'Checking…', 'temp')}</div>`;
+    ${busyBtn(m.id, 'primary', `fix:${m.id}`, 'Run cooling check', 'Checking…', 'temp')}</div>`;
   else if (m.maint) banner = `<div class="banner" style="background:var(--glass-2)"><div><b>Scheduled maintenance</b><p>Paused for service until 14:00. It comes back online automatically.</p></div></div>`;
   return `${sheetHead(esc(m.name), `${m.id} · ${m.city} · ${ST[st][0]}`, `<div class="thumb">${dot(m)}</div>`)}
   ${banner}
@@ -450,7 +449,7 @@ function sheetMachine(m) {
   <div class="slots">${m.slots.map(s => { const f = s.qty / CAP, col = f === 0 ? C.red : f < .5 ? C.amber : C.lime;
     return `<div class="slot"><b>${s.p.ini}</b>${s.qty}/${CAP}<i><u style="width:${f * 100}%;background:${col}"></u></i></div>`; }).join('')}</div>
   <div class="actions">
-    <button class="btn primary" data-act="refill:${m.id}" ${n.length && !m.off ? '' : 'disabled'}>${icon('box')}${n.length ? `Plan Refill · ${sum(n.map(s => CAP - s.qty))} items` : 'Fully Stocked'}</button>
+    <button class="btn primary" data-act="refill:${m.id}" ${n.length && !m.off ? '' : 'disabled'}>${icon('box')}${n.length ? `Plan refill · ${sum(n.map(s => CAP - s.qty))} items` : 'Fully stocked'}</button>
     <div class="actions two" style="margin:0">
       ${m.off || m.maint ? `<button class="btn ghost" disabled>${icon('power')}Restart</button>` : busyBtn('r' + m.id, 'ghost', `restart:${m.id}`, 'Restart', 'Restarting…', 'power')}
       <a class="btn ghost" href="https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}" target="_blank" rel="noopener">${icon('nav')}Directions</a>
@@ -461,14 +460,14 @@ function sheetMachine(m) {
 function sheetRefill(m) {
   const items = PRODUCTS.map(p => [p, sum(needs(m).filter(s => s.p === p).map(s => CAP - s.qty))]).filter(x => x[1]);
   const on = p => S.pick[p.id] ?? true, total = sum(items.filter(([p]) => on(p)).map(x => x[1]));
-  return `${sheetHead('Refill Plan', `${m.id} · ${esc(m.name)}`)}
+  return `${sheetHead('Refill plan', `${m.id} · ${esc(m.name)}`)}
   <p class="muted" style="font-size:13px;margin-bottom:6px">Bring these items to fill every slot that is below half.</p>
   ${items.length ? items.map(([p, n]) => `<button class="check" data-act="pick:${p.id}" aria-pressed="${on(p)}">
       <span class="box ${on(p) ? 'on' : ''}">${on(p) ? icon('check', 3) : ''}</span>
       <span style="flex:1"><span class="name" style="display:block">${esc(p.name)}</span><span class="muted" style="font-size:12px">${p.cat}</span></span>
-      <b style="font-weight:600">${n}×</b></button>`).join('')
-    : '<div class="empty"><b>Nothing to refill</b>All slots are at least half full.</div>'}
-  <div class="actions"><button class="btn primary" data-act="refilled:${m.id}" ${total ? '' : 'disabled'}>${icon('check')}Mark as Refilled · ${total} items</button></div>`;
+      <b style="font-weight:500">${n}×</b></button>`).join('')
+    : '<div class="empty"><b>Nothing to refill</b>All slots are at least half full</div>'}
+  <div class="actions"><button class="btn primary" data-act="refilled:${m.id}" ${total ? '' : 'disabled'}>${icon('check')}Mark as refilled · ${total} items</button></div>`;
 }
 
 function sheetProduct(p) {
@@ -495,7 +494,7 @@ const reportText = () => {
     ['Machines online', `${online()} of ${MACHINES.length}`], ['Open alerts', String(alerts().length)]];
 };
 function sheetSort() {
-  return `${sheetHead('Sort Products By', '')}${Object.entries(SORTS).map(([k, n]) => `<button class="check" data-act="setsort:${k}">
+  return `${sheetHead('Sort products by', '')}${Object.entries(SORTS).map(([k, n]) => `<button class="check" data-act="setsort:${k}">
     <span style="flex:1;font-weight:500">${n}</span>${k === S.sort ? `<span style="color:var(--acc)">${icon('check', 3).replace('<svg', '<svg style="width:20px;height:20px"')}</span>` : ''}</button>`).join('')}`;
 }
 
@@ -628,26 +627,6 @@ setInterval(() => {
 }, 20000);
 
 renderView();
-
-// Background parallax: the photo is a bit taller than the screen and drifts slowly with the page,
-// reaching its bottom edge exactly when the page is scrolled to the end.
-(() => {
-  const sc = $('#scroll'), screen = sc.parentElement, IMG_RATIO = 828 / 2000, EXTRA = 1.15;   // photo is 115% of screen height: more would push the machines off-screen at either end
-  let raf = 0;
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const update = () => {
-    raf = 0;
-    const W = screen.clientWidth, H = screen.clientHeight, max = sc.scrollHeight - sc.clientHeight;
-    const h = Math.max(H * EXTRA, W / IMG_RATIO);                      // tall enough to move, wide enough to cover
-    screen.style.setProperty('--bg-size', `${Math.ceil(h * IMG_RATIO)}px ${Math.ceil(h)}px`);
-    screen.style.setProperty('--bg-y', still.matches ? '40%' : `${max > 0 ? Math.min(1, Math.max(0, sc.scrollTop / max)) * 100 : 0}%`);   // 40%: machines in view
-  };
-  const queue = () => { if (!raf) raf = requestAnimationFrame(update); };
-  sc.addEventListener('scroll', queue, { passive: true });
-  new ResizeObserver(queue).observe(screen);
-  new ResizeObserver(queue).observe($('#view'));                        // page length changes when the view re-renders
-  update();
-})();
 
 // Launch intro: the logo video plays over the launch colour, then the page pulls straight back into view, like the reference video (05. Loading Animation). The Android app's status bar follows along.
 (() => {
