@@ -426,7 +426,18 @@ const initials = () => userName().split(/[\s._-]+/).filter(Boolean).slice(0, 2).
 
 /* ---------------- sign in (Supabase Auth) ---------------- */
 const CFG = window.VLEX_CONFIG || {};
-const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+// Remember me: Supabase saves the session through authStore. Ticked -> localStorage (survives closing the app/browser);
+// unticked -> sessionStorage (gone when it closes). The choice itself is kept so the box shows it next time.
+const REMEMBER = 'vlex-remember';
+const remembered = () => { try { return localStorage.getItem(REMEMBER) !== '0'; } catch { return true; } };
+const store = () => remembered() ? localStorage : sessionStorage;
+const authStore = {
+  getItem: k => { try { return store().getItem(k); } catch { return null; } },
+  setItem: (k, v) => { try { store().setItem(k, v); } catch {} },   // token refreshes land in the same place as the sign-in
+  removeItem: k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} },
+};
+const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase
+  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storage: authStore, persistSession: true } }) : null;
 const AUTH = {
   signin: ['Sign in', 'Vlex fleet dashboard', [['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'current-password']], 'Sign in', ['reset', 'Forgot password']],
   reset: ['Reset password', 'We email you a link to set a new one', [['email', 'Email', 'email', 'email']], 'Send reset link', ['signin', 'Back to sign in']],
@@ -439,6 +450,7 @@ function loginPage() {
     <form class="card glass" id="auth" novalidate>
       <h1 class="display">${title}</h1><p>${sub}</p>
       ${fields.map(([id, label, type, ac]) => `<label class="field"><span>${label}</span><input name="${id}" type="${type}" autocomplete="${ac}" required${ac === 'new-password' ? ' minlength="8"' : ''}${id === 'email' ? ` value="${esc(S.authEmail || '')}"` : ''}></label>`).join('')}
+      ${S.auth === 'signin' ? `<label class="remember"><input type="checkbox" name="remember"${remembered() ? ' checked' : ''}><span>Remember me</span></label>` : ''}
       <p class="auth-msg" role="alert">${why}</p>
       <div class="actions"><button class="btn primary" type="submit"${sb ? '' : ' disabled'}>${btn}</button></div>
       ${link ? `<button class="link" type="button" data-act="auth:${link[0]}">${link[1]}</button>` : ''}
@@ -461,7 +473,10 @@ document.addEventListener('submit', async e => {
   const label = btn.textContent; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${label}`; say('');
   let error;
   try {
-    if (S.auth === 'signin') ({ error } = await sb.auth.signInWithPassword({ email, password }));
+    if (S.auth === 'signin') {
+      try { localStorage.setItem(REMEMBER, f.elements.remember.checked ? '1' : '0'); } catch {}   // before signing in, so the session is saved in the right place
+      ({ error } = await sb.auth.signInWithPassword({ email, password }));
+    }
     else if (S.auth === 'reset') {
       ({ error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
       if (!error) say('If that email has an account, the link is on its way', true);
