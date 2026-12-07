@@ -44,8 +44,17 @@
   .top { display: flex; align-items: center; gap: 12px; padding: 16px 32px; border-bottom: 1px solid var(--edge); }
   .top b { font-weight: 500; font-size: 16px; }
   .top .me { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .top nav { display: flex; gap: 4px; margin-left: 24px; }
+  .tab { height: 36px; padding: 0 14px; border-radius: var(--r-in); color: var(--muted); font-weight: 500; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-current] { color: var(--text); background: var(--raised); box-shadow: inset 0 0 0 1px var(--edge); }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--raised); color: var(--muted); }
+  .pill.ok { color: #4fd39a; }
+  .lnk { color: var(--text); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+  .btn.danger { color: var(--red); }
+  .detail .btns { justify-content: flex-start; }
   main { max-width: 1280px; margin: 0 auto; padding: 32px; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .stat { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--r); padding: 16px 20px; }
   .stat span { color: var(--muted); font-size: 13px; }
   .stat b { display: block; font-size: 28px; font-weight: 500; margin-top: 4px; }
@@ -79,7 +88,6 @@
   .dialog { width: min(440px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--r); padding: 24px; }
   .dialog h2 { font-size: 18px; font-weight: 500; }
   .dialog .sub { color: var(--muted); margin: 4px 0 8px; }
-  .dialog select { width: 100%; height: 44px; border-radius: var(--r-in); background: var(--raised); border: 1px solid var(--edge); color: var(--text); font: inherit; padding: 0 10px; }
   .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
   /* stand-in for the machine's own display */
   .screen { background: #f4f5f2; color: #111; border-radius: 12px; padding: 20px; text-align: center; border: 10px solid #16191d; }
@@ -94,7 +102,9 @@
   .screen .done b { display: block; font-size: 20px; font-weight: 600; }
   @media (max-width: 860px) {
     .top, main { padding-left: 16px; padding-right: 16px; }
-    .stats { grid-template-columns: 1fr 1fr; }
+    .stats { grid-template-columns: 1fr 1fr 1fr; }
+    .top { flex-wrap: wrap; }
+    .top nav { margin-left: 0; order: 9; width: 100%; }
     .cols { grid-template-columns: 1fr; }
     .hide-sm { display: none; }
   }
@@ -103,7 +113,6 @@
 <body>
 <div id="root"></div>
 <div class="toast" id="toast" hidden></div>
-<div id="modal"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="../config.js"></script>
@@ -111,34 +120,24 @@
 // Vlex admin: a separate page from the app. Only accounts with app_metadata.role = 'admin' get past sign-in;
 // the database rules (supabase/setup.sql) are what actually stop anyone else from reading users or changing machines.
 const LOGO = `<svg class="mark" viewBox="338 0 512 384" aria-label="Vlex"><path fill="#fff" d="M514.114,252.59L421.593,283.97L508.708,238.77L562.644,210.784L585.389,268.799L710.102,101.214L551.898,183.301L497.947,211.287L338.03,294.267L491.059,193.695L542.681,159.784L785.045,0.512L849.952,0.512L815.846,46.348L607.765,325.941L565.238,383.079L542.846,325.941L514.114,252.59Z"/><path fill="#fff" d="M415.404,0.512L480.313,0.512L524.716,113.9L598.359,88.384L519.184,140.406L519.187,140.39L480.222,166.003L415.404,0.512Z"/></svg>`;
-const PLACES = [
-  ['Utrecht Centraal', 'Utrecht', 52.0894, 5.1100], ['Jaarbeurs Hall 3', 'Utrecht', 52.0861, 5.1040], ['Hoog Catharijne', 'Utrecht', 52.0900, 5.1110],
-  ['Utrecht Science Park', 'Utrecht', 52.0860, 5.1740], ['Amsterdam Sloterdijk', 'Amsterdam', 52.3890, 4.8380], ['Basic-Fit A’dam Zuid', 'Amsterdam', 52.3390, 4.8730],
-  ['Amsterdam Centraal', 'Amsterdam', 52.3791, 4.9003], ['Rotterdam Centraal', 'Rotterdam', 51.9244, 4.4690], ['Markthal Rotterdam', 'Rotterdam', 51.9200, 4.4870],
-  ['Erasmus Hall B', 'Rotterdam', 51.9170, 4.5260], ['Rotterdam Ahoy', 'Rotterdam', 51.8840, 4.4880], ['TU Delft Library', 'Delft', 52.0026, 4.3750],
-  ['Delft Station', 'Delft', 52.0067, 4.3566], ['Office Park Hoofddorp', 'Hoofddorp', 52.3030, 4.6900], ['Den Haag HS', 'Den Haag', 52.0700, 4.3240],
-  ['Den Haag Centraal', 'Den Haag', 52.0809, 4.3249], ['Schiphol Plaza', 'Schiphol', 52.3090, 4.7620], ['Leiden Hospital', 'Leiden', 52.1660, 4.4780],
-  ['Haarlem Station', 'Haarlem', 52.3880, 4.6380], ['Eindhoven Strijp-S', 'Eindhoven', 51.4490, 5.4570], ['Eindhoven Centraal', 'Eindhoven', 51.4433, 5.4810],
-  ['Groningen Hoofdstation', 'Groningen', 53.2105, 6.5641], ['Arnhem Centraal', 'Arnhem', 51.9850, 5.8987], ['Nijmegen Radboud', 'Nijmegen', 51.8225, 5.8650],
-  ['Zwolle Station', 'Zwolle', 52.5050, 6.0906], ['Breda Station', 'Breda', 51.5953, 4.7800], ['Amersfoort Centraal', 'Amersfoort', 52.1534, 5.3735],
-  ['Maastricht UMC+', 'Maastricht', 50.8335, 5.7090],
-];   // [name, city, lat, lng] for demo machines
-
 const CFG = window.VLEX_CONFIG || {};
 const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storageKey: 'vlex-admin-auth' } });   // own session, apart from the app's
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isAdmin = u => u?.app_metadata?.role === 'admin';
 const who = u => u.full_name || u.email.split('@')[0];
-const day = d => new Date(d).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' });
-const S = { boot: true, user: null, users: [], machines: [], sel: null, busy: null, state: 'loading', err: '', msg: '' };
+const day = d => d ? new Date(d).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const pageFromHash = () => location.hash === '#machines' ? 'machines' : 'users';
+const S = { boot: true, user: null, page: pageFromHash(), users: [], machines: [], selUser: null, selMachine: null, busy: null, state: 'loading', err: '', msg: '', modal: null };
 const ownedBy = id => S.machines.filter(m => m.owner_id === id);
-const waiting = () => S.machines.filter(m => !m.owner_id);
+const userById = id => S.users.find(u => u.id === id);
+
 // one-time link code: 8 characters, no look-alikes (0/O, 1/I/L). shortcut: made here by the admin page; real machines will ask the database for theirs
 const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join(''); };
 const fmtCode = c => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
-const linkUrl = c => new URL('../?link=' + c, location.href).href;   // the app's address; opens the link page with the code filled in
+const linkUrl = c => new URL('../?link=' + c, location.href).href;   // the app's address; opens its link page with the code filled in
 const qrSvg = text => { if (!window.qrcode) return ''; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
+const nextId = () => 'VX-' + (Math.max(100, ...S.machines.map(m => parseInt(m.code.replace(/\D/g, ''), 10) || 0)) + 1);
 
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
@@ -151,79 +150,104 @@ function signinView() {
     <div class="msg" role="alert">${esc(S.msg)}</div></form>`;
 }
 
-function detail() {
-  const u = S.users.find(x => x.id === S.sel);
+const stat = (l, v) => `<div class="stat"><span>${l}</span><b class="num">${v}</b></div>`;
+const status = m => m.owner_id ? `<span class="pill ok">Linked</span>` : `<span class="pill">Waiting</span>`;
+
+/* ---------------- Users page ---------------- */
+function userDetail() {
+  const u = userById(S.selUser);
   if (!u) return `<div class="panel detail"><h2>User</h2><div class="empty">Pick a user to see their machines</div></div>`;
-  const ms = ownedBy(u.id), demo = ms.filter(m => m.is_demo).length, free = PLACES.filter(p => !ms.some(m => m.name === p[0])).length;
+  const ms = ownedBy(u.id);
   return `<div class="panel detail"><h2>${esc(who(u))}</h2><div class="sub">${esc(u.email)}${u.id === S.user.id ? ' · you' : ''}</div>
     <div class="kv"><span>Joined</span><span>${day(u.created_at)}</span></div>
-    <div class="kv"><span>Machines</span><span class="num">${ms.length}${demo ? ` · ${demo} demo` : ''}</span></div>
+    <div class="kv"><span>Machines</span><span class="num">${ms.length}</span></div>
     <p class="label">Machines</p>
-    ${ms.length ? ms.map(m => `<div class="kv m"><span>${esc(m.code)} · ${esc(m.name)}</span><span>${esc(m.city)}${m.is_demo ? ' · demo' : ` <button class="btn ghost" data-unlink="${m.id}" ${S.busy ? 'disabled' : ''}>Unlink</button>`}</span></div>`).join('') : '<div class="empty">No machines linked yet</div>'}
-    <p class="label">Add demo machines</p>
-    <div class="chips">${[3, 5, 10, 14].map(n => `<button class="btn ghost" data-add="${n}" ${S.busy || n > free ? 'disabled' : ''}>${S.busy === 'add' + n ? '<span class="spin"></span>' : '+ '}${n}</button>`).join('')}</div>
-    <p class="note">Placeholder machines at real locations. The app shows sample sales and stock for them${free < 14 ? ` · ${free} locations left` : ''}</p>
-    ${demo ? `<p class="label">Remove</p><button class="btn ghost" data-del ${S.busy ? 'disabled' : ''}>${S.busy === 'del' ? '<span class="spin"></span>Removing' : `Remove ${demo} demo machine${demo === 1 ? '' : 's'}`}</button>` : ''}
+    ${ms.length ? ms.map(m => `<div class="kv m"><span><button class="lnk" data-machine="${m.id}">${esc(m.code)}</button></span><span>Linked ${day(m.linked_at)}
+      <button class="btn ghost" data-unlink="${m.id}" ${S.busy ? 'disabled' : ''}>Unlink</button></span></div>`).join('') : '<div class="empty">No machines linked yet</div>'}
   </div>`;
+}
+function usersPage() {
+  const without = S.users.filter(u => !ownedBy(u.id).length).length;
+  return `<div class="stats">${stat('Users', S.users.length)}${stat('Users with machines', S.users.length - without)}${stat('Users without machines', without)}</div>
+    <div class="cols">
+      <div class="panel"><h2>Users</h2>${S.users.length ? `<table><thead><tr><th>User</th><th class="hide-sm">Joined</th><th class="r">Machines</th></tr></thead><tbody>
+        ${S.users.map(u => `<tr data-user="${u.id}" class="${u.id === S.selUser ? 'sel' : ''}" tabindex="0">
+          <td>${esc(who(u))}<div class="email">${esc(u.email)}</div></td><td class="hide-sm muted">${day(u.created_at)}</td>
+          <td class="r num">${ownedBy(u.id).length}</td></tr>`).join('')}
+        </tbody></table>` : '<div class="empty">No users yet</div>'}</div>
+      ${userDetail()}
+    </div>`;
+}
+
+/* ---------------- Machines page ---------------- */
+function machineDetail() {
+  const m = S.machines.find(x => x.id === S.selMachine);
+  if (!m) return `<div class="panel detail"><h2>Machine</h2><div class="empty">Pick a machine to see its QR code, or add a new one</div></div>`;
+  const owner = m.owner_id && userById(m.owner_id);
+  return `<div class="panel detail"><h2>${esc(m.code)}</h2><div class="sub">${m.owner_id ? 'Linked' : 'Waiting to be linked'}</div>
+    <div class="kv"><span>Added</span><span>${day(m.created_at)}</span></div>
+    ${m.owner_id ? `<div class="kv"><span>Linked to</span><span><button class="lnk" data-user="${m.owner_id}">${esc(owner ? owner.email : 'an account')}</button></span></div>
+      <div class="kv"><span>Linked on</span><span>${day(m.linked_at)}</span></div>`
+    : `<p class="label">Machine display</p>
+      <div class="screen"><div class="who"><span>${esc(m.code)}</span><span>Vlex</span></div>
+        <h3>Link this machine</h3><p>Scan with the Vlex app, or type the code</p><div class="qr">${qrSvg(linkUrl(m.link_code))}</div>
+        <div class="code">${fmtCode(m.link_code)}</div><div class="wait"><span class="spin"></span>Waiting for a customer to scan</div></div>
+      <p class="note">Stands in for the screen on the machine until the real machines are connected</p>`}
+    <div class="btns">${m.owner_id ? `<button class="btn ghost" data-unlink="${m.id}" ${S.busy ? 'disabled' : ''}>Unlink</button>` : ''}
+      <button class="btn ghost danger" data-delete="${m.id}" ${S.busy ? 'disabled' : ''}>Delete machine</button></div>
+  </div>`;
+}
+function machinesPage() {
+  const linked = S.machines.filter(m => m.owner_id).length;
+  return `<div class="stats">${stat('Machines', S.machines.length)}${stat('Linked', linked)}${stat('Waiting to be linked', S.machines.length - linked)}</div>
+    <div class="cols">
+      <div class="panel"><div class="head"><h2>Machines</h2><button class="btn primary" data-new>Add machine</button></div>
+        ${S.machines.length ? `<table><thead><tr><th>ID</th><th>Status</th><th>Account</th><th class="hide-sm r">Added</th></tr></thead><tbody>
+        ${S.machines.map(m => { const o = m.owner_id && userById(m.owner_id); return `<tr data-machine="${m.id}" class="${m.id === S.selMachine ? 'sel' : ''}" tabindex="0">
+          <td class="num">${esc(m.code)}</td><td>${status(m)}</td><td class="muted">${m.owner_id ? esc(o ? o.email : 'unknown') : '–'}</td><td class="hide-sm r muted">${day(m.created_at)}</td></tr>`; }).join('')}
+        </tbody></table>` : '<div class="empty">No machines yet. Add one to get its QR code</div>'}</div>
+      ${machineDetail()}
+    </div>`;
 }
 
 function modal() {
-  const M = S.modal;
-  if (!M) return '';
-  if (M.kind === 'new') return `<div class="modal"><form class="dialog" id="newm"><h2>New machine</h2>
-    <p class="sub">A test machine waiting to be linked, with its own QR code, like a real machine shows on its display</p>
-    <label class="field"><span>Location</span><select name="place">${PLACES.map((p, i) => `<option value="${i}">${esc(p[0])} · ${esc(p[1])}</option>`).join('')}</select></label>
-    <div class="btns"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" ${S.busy ? 'disabled' : ''}>${S.busy === 'new' ? '<span class="spin"></span>' : ''}Create machine</button></div></form></div>`;
-  const m = S.machines.find(x => x.id === M.id);
-  if (!m) return '';
-  const owner = m.owner_id && S.users.find(u => u.id === m.owner_id);
-  return `<div class="modal"><div class="dialog"><h2>Machine display</h2><p class="sub">Stands in for the screen on the machine. Scan it with the Vlex app</p>
-    <div class="screen"><div class="who"><span>${esc(m.code)}</span><span>${esc(m.name)}</span></div>
-      ${m.owner_id ? `<div class="done"><b>Linked</b><p>to ${esc(owner ? owner.email : 'an account')}</p></div>`
-        : `<h3>Link this machine</h3><p>Scan with the Vlex app, or type the code</p><div class="qr">${qrSvg(linkUrl(m.link_code))}</div>
-           <div class="code">${fmtCode(m.link_code)}</div><div class="wait"><span class="spin"></span>Waiting for a customer to scan</div>`}</div>
-    <div class="btns"><button class="btn ghost" data-close>Close</button></div></div></div>`;
+  if (S.modal?.kind !== 'new') return '';
+  return `<div class="modal"><form class="dialog" id="newm" novalidate><h2>Add machine</h2>
+    <p class="sub">The machine gets this ID and a QR code a customer scans to link it to their account</p>
+    <label class="field"><span>Machine ID</span><input name="code" value="${esc(S.modal.code)}" required autocomplete="off" spellcheck="false"></label>
+    <div class="msg" role="alert">${esc(S.modal.msg || '')}</div>
+    <div class="btns"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" ${S.busy ? 'disabled' : ''}>${S.busy === 'new' ? '<span class="spin"></span>' : ''}Add machine</button></div></form></div>`;
 }
-let poll;   // while a display is open, check every 3 s whether someone linked it
-function watch() { clearInterval(poll); if (S.modal?.kind === 'display') poll = setInterval(() => S.modal?.kind === 'display' ? load() : clearInterval(poll), 3000); }
 
 function dashView() {
-  const top = `<div class="top">${LOGO}<b>Vlex admin</b><span class="me">${esc(S.user.email)}</span><button class="btn ghost" id="signout">Sign out</button></div>`;
+  const nav = ['users', 'machines'].map(p => `<button class="tab" data-page="${p}" ${S.page === p ? 'aria-current="page"' : ''}>${p === 'users' ? 'Users' : 'Machines'}</button>`).join('');
+  const top = `<div class="top">${LOGO}<b>Vlex admin</b><nav>${nav}</nav><span class="me">${esc(S.user.email)}</span><button class="btn ghost" id="signout">Sign out</button></div>`;
   if (S.state !== 'ready') return top + `<main><div class="panel">${S.state === 'error'
-    ? `<h2>Couldn't load users</h2><p class="muted">${esc(S.err)}</p><p style="margin-top:16px"><button class="btn ghost" id="retry">Try again</button></p>`
-    : '<span class="spin"></span> <span class="muted">Loading users</span>'}</div></main>`;
-  const linked = S.machines.filter(m => m.owner_id).length, without = S.users.filter(u => !ownedBy(u.id).length).length, W = waiting();
-  const stat = (l, v) => `<div class="stat"><span>${l}</span><b class="num">${v}</b></div>`;
-  return top + `<main>
-    <div class="stats">${stat('Users', S.users.length)}${stat('Linked machines', linked)}${stat('Waiting to be linked', W.length)}${stat('Users without machines', without)}</div>
-    <div class="cols">
-      <div class="panel"><h2>Users</h2>${S.users.length ? `<table><thead><tr><th>User</th><th class="hide-sm">Joined</th><th class="r">Machines</th><th class="r">Demo</th></tr></thead><tbody>
-        ${S.users.map(u => { const ms = ownedBy(u.id); return `<tr data-user="${u.id}" class="${u.id === S.sel ? 'sel' : ''}" tabindex="0">
-          <td>${esc(who(u))}<div class="email">${esc(u.email)}</div></td><td class="hide-sm muted">${day(u.created_at)}</td>
-          <td class="r num">${ms.length}</td><td class="r num muted">${ms.filter(m => m.is_demo).length}</td></tr>`; }).join('')}
-        </tbody></table>` : '<div class="empty">No users yet</div>'}</div>
-      <div>${detail()}
-      <div class="panel" style="margin-top:16px"><div class="head"><h2>Waiting to be linked</h2><button class="btn primary" data-new>New machine</button></div>
-        ${W.length ? W.map(m => `<div class="kv m"><span>${esc(m.code)} · ${esc(m.name)}<div class="lcode">${fmtCode(m.link_code)}</div></span><button class="btn ghost" data-show="${m.id}">Show QR</button></div>`).join('')
-          : '<div class="empty">No machines waiting. Create one to test linking</div>'}</div></div>
-    </div></main>${modal()}`;
+    ? `<h2>Couldn't load data</h2><p class="muted">${esc(S.err)}</p><p style="margin-top:16px"><button class="btn ghost" id="retry">Try again</button></p>`
+    : '<span class="spin"></span> <span class="muted">Loading</span>'}</div></main>`;
+  return top + `<main>${S.page === 'machines' ? machinesPage() : usersPage()}</main>${modal()}`;
 }
 
 function render() {
+  const keep = $('#newm input')?.value;   // a poll mustn't wipe what's being typed
   $('#root').innerHTML = S.boot ? '' : !S.user ? signinView() : dashView();
-  if (S.sel && window.innerWidth <= 860 && S.scrollTo) { $('.detail')?.scrollIntoView({ block: 'start' }); S.scrollTo = false; }
+  if (keep !== undefined && $('#newm input')) { $('#newm input').value = keep; }
+  if (S.scrollTo && window.innerWidth <= 860) { $('.detail')?.scrollIntoView({ block: 'start' }); }
+  S.scrollTo = false;
 }
 
 async function load() {
   const [u, m] = await Promise.all([
     sb.from('profiles').select('id, email, full_name, created_at').order('created_at'),
-    sb.from('machines').select('id, owner_id, code, name, city, is_demo, link_code, linked_at').order('code'),
+    sb.from('machines').select('id, owner_id, code, link_code, linked_at, created_at').order('code'),
   ]);
   const error = u.error || m.error;
   if (error) Object.assign(S, { state: 'error', err: error.message });
   else Object.assign(S, { state: 'ready', users: u.data, machines: m.data });
   render();
 }
+// while a waiting machine's QR is open, check every 3 s whether someone linked it
+setInterval(() => { const m = S.page === 'machines' && S.machines.find(x => x.id === S.selMachine); if (m && !m.owner_id && !document.hidden) load(); }, 3000);
 
 async function setUser(user) {
   if (user && !isAdmin(user)) {   // signed in fine, but not an admin: drop the session straight away
@@ -233,56 +257,56 @@ async function setUser(user) {
   }
   if (!S.boot && user?.id === S.user?.id) return;
   S.boot = false;
-  Object.assign(S, { user, sel: null, state: 'loading' });
+  Object.assign(S, { user, selUser: null, selMachine: null, state: 'loading' });
   render();
   if (user) load();
 }
 
-async function createMachine(i) {
-  const [name, city, lat, lng] = PLACES[i];
-  const n = Math.max(100, ...S.machines.filter(m => !m.is_demo).map(m => parseInt(m.code.replace(/\D/g, ''), 10) || 0)) + 1;
-  const row = { id: crypto.randomUUID(), owner_id: null, code: 'VX-' + n, name, city, lat, lng, is_demo: false, link_code: newCode() };
+function go(page, sel = {}) {
+  Object.assign(S, { page, ...sel, scrollTo: true });
+  if (location.hash !== '#' + page) history.replaceState(null, '', '#' + page);
+  render();
+}
+
+async function addMachine(code) {
+  code = code.trim().toUpperCase();
+  const say = msg => { S.modal.msg = msg; S.modal.code = code; render(); };
+  if (!code) return say('Give the machine an ID');
+  if (S.machines.some(m => m.code.toUpperCase() === code)) return say(`${code} already exists`);
+  const row = { id: crypto.randomUUID(), owner_id: null, code, name: 'New machine', city: '', is_demo: false, link_code: newCode() };
   S.busy = 'new'; render();
   const { error } = await sb.from('machines').insert(row);
   S.busy = null;
-  if (error) { toast(error.message); return render(); }
+  if (error) return say(error.message);
+  S.modal = null;
   await load();
-  S.modal = { kind: 'display', id: row.id }; render(); watch();
+  go('machines', { selMachine: row.id });
+  toast(`${code} added`);
 }
 async function unlink(id) {
   const m = S.machines.find(x => x.id === id);
-  if (!confirm(`Unlink ${m.code} · ${m.name}? It disappears from that account and gets a new link code.`)) return;
+  if (!confirm(`Unlink ${m.code}? It disappears from that account and shows a new QR code.`)) return;
   S.busy = 'unlink'; render();
   const { error } = await sb.from('machines').update({ owner_id: null, link_code: newCode(), linked_at: null }).eq('id', id);
   S.busy = null;
-  toast(error ? error.message : `${m.code} unlinked · new code ready`);
+  toast(error ? error.message : `${m.code} unlinked · new QR code ready`);
   await load();
 }
-
-async function addDemo(n) {
-  const id = S.sel, have = ownedBy(id);
-  let next = Math.max(0, ...have.map(m => parseInt(m.code.replace(/\D/g, ''), 10) || 0));
-  const rows = PLACES.filter(p => !have.some(m => m.name === p[0])).sort(() => Math.random() - .5).slice(0, n)
-    .map(([name, city, lat, lng]) => ({ owner_id: id, code: 'VX-' + String(++next).padStart(2, '0'), name, city, lat, lng, is_demo: true }));
-  S.busy = 'add' + n; render();
-  const { error } = await sb.from('machines').insert(rows);
-  S.busy = null;
-  toast(error ? error.message : `${rows.length} demo machines added`);
-  await load();
-}
-
-async function delDemo() {
+async function del(id) {
+  const m = S.machines.find(x => x.id === id);
+  if (!confirm(`Delete ${m.code}?${m.owner_id ? ' It also disappears from the account it is linked to.' : ''} This can't be undone.`)) return;
   S.busy = 'del'; render();
-  const { error } = await sb.from('machines').delete().eq('owner_id', S.sel).eq('is_demo', true);
+  const { error } = await sb.from('machines').delete().eq('id', id);
   S.busy = null;
-  toast(error ? error.message : 'Demo machines removed');
+  if (!error && S.selMachine === id) S.selMachine = null;
+  toast(error ? error.message : `${m.code} deleted`);
   await load();
 }
 
 document.addEventListener('submit', async e => {
-  if (e.target.id === 'newm') { e.preventDefault(); return createMachine(+new FormData(e.target).get('place')); }
-  if (e.target.id !== 'signin') return;
   e.preventDefault();
+  if (e.target.id === 'newm') return addMachine(new FormData(e.target).get('code'));
+  if (e.target.id !== 'signin') return;
   const f = new FormData(e.target);
   S.busy = 'signin'; S.msg = ''; render();
   const { error } = await sb.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: f.get('password') });
@@ -291,23 +315,28 @@ document.addEventListener('submit', async e => {
   render();   // on success the SIGNED_IN event takes over
 });
 document.addEventListener('click', e => {
-  if (e.target.classList.contains('modal')) { S.modal = null; watch(); return render(); }   // click outside the dialog
-  const t = e.target.closest('button, tr[data-user]');
+  if (e.target.classList.contains('modal')) { S.modal = null; return render(); }   // click outside the dialog
+  const t = e.target.closest('button, tr[data-user], tr[data-machine]');
   if (!t) return;
-  if ('new' in t.dataset) { S.modal = { kind: 'new' }; return render(); }
-  if ('close' in t.dataset) { S.modal = null; watch(); return render(); }
-  if (t.dataset.show) { S.modal = { kind: 'display', id: t.dataset.show }; render(); return watch(); }
-  if (t.dataset.unlink) return unlink(t.dataset.unlink);
+  const d = t.dataset;
   if (t.id === 'signout') sb.auth.signOut();
   else if (t.id === 'retry') { S.state = 'loading'; render(); load(); }
-  else if (t.dataset.user) { S.sel = t.dataset.user; S.scrollTo = true; render(); }
-  else if (t.dataset.add) addDemo(+t.dataset.add);
-  else if ('del' in t.dataset) delDemo();
+  else if (d.page) go(d.page);
+  else if ('new' in d) { S.modal = { kind: 'new', code: nextId() }; render(); $('#newm input')?.select(); }
+  else if ('close' in d) { S.modal = null; render(); }
+  else if (d.user) go('users', { selUser: d.user });
+  else if (d.machine) go('machines', { selMachine: d.machine });
+  else if (d.unlink) unlink(d.unlink);
+  else if (d.delete) del(d.delete);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.modal) { S.modal = null; watch(); render(); } if (e.key === 'Enter' && e.target.dataset?.user) e.target.click(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.modal) { S.modal = null; render(); }
+  if (e.key === 'Enter' && e.target.matches?.('tr[tabindex]')) e.target.click();
+});
+addEventListener('hashchange', () => go(pageFromHash()));
 
 sb.auth.onAuthStateChange((ev, session) => {
-  if (ev === 'SIGNED_OUT') { Object.assign(S, { user: null, users: [], machines: [], sel: null, modal: null }); watch(); return render(); }
+  if (ev === 'SIGNED_OUT') { Object.assign(S, { user: null, users: [], machines: [], selUser: null, selMachine: null, modal: null }); return render(); }
   if (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN') setTimeout(() => setUser(session?.user || null));   // outside the auth lock
 });
 render();

@@ -69,7 +69,7 @@ const seeded = key => {   // small deterministic random generator per machine
 };
 function setMachines(rows) {
   MACHINES.splice(0, MACHINES.length, ...rows.map((r, i) => {
-    const R = seeded(r.id), m = { id: r.code, uid: r.id, name: r.name, city: r.city, lat: r.lat, lng: r.lng, demo: r.is_demo,
+    const R = seeded(r.id), m = { id: r.code, uid: r.id, name: r.name, city: r.city || 'No location yet', lat: r.lat, lng: r.lng, demo: r.is_demo,
       w: .4 + R() * 1.2, fill: .6 + R() * .35, off: false, maint: false, issue: null, temp: 5 };
     const roll = R();   // about 1 in 5 machines has something to look at
     if (roll < .05) Object.assign(m, { off: true, since: `${1 + Math.floor(R() * 5)}h ago` });
@@ -633,7 +633,7 @@ function sheetMachine(m) {
     <button class="btn primary" data-act="refill:${m.id}" ${n.length && !m.off ? '' : 'disabled'}>${icon('box')}${n.length ? `Plan refill · ${sum(n.map(s => CAP - s.qty))} items` : 'Fully stocked'}</button>
     <div class="actions two" style="margin:0">
       ${m.off || m.maint ? `<button class="btn ghost" disabled>${icon('power')}Restart</button>` : busyBtn('r' + m.id, 'ghost', `restart:${m.id}`, 'Restart', 'Restarting…', 'power')}
-      <a class="btn ghost" href="https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}" target="_blank" rel="noopener">${icon('nav')}Directions</a>
+      ${m.lat != null ? `<a class="btn ghost" href="https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}" target="_blank" rel="noopener">${icon('nav')}Directions</a>` : `<button class="btn ghost" disabled>${icon('nav')}No location yet</button>`}
     </div>
   </div>`;
 }
