@@ -497,7 +497,74 @@ const simpleHead = () => `<header class="page">${LOGO}<button class="avatar ml-a
 const dataPage = () => `${simpleHead()}<div class="card glass empty">${S.data === 'error'
   ? `<b>Couldn't load your machines</b>${esc(S.dataErr || '')}<div class="actions"><button class="btn ghost" data-act="reload">Try again</button></div>`
   : `<span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:8px"></span>Loading your machines`}</div>`;
-const emptyPage = () => `${simpleHead()}<div class="card glass empty"><b>No machines linked to your account yet</b>Your Vlex contact links them to your account</div>`;
+
+/* ---------------- linking a machine: the one-time code on its display (see supabase/link.sql) ---------------- */
+const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const fmtCode = s => { const c = normCode(s).slice(0, 8); return c.length > 4 ? c.slice(0, 4) + '-' + c.slice(4) : c; };
+const codeFrom = raw => { try { return normCode(new URL(raw).searchParams.get('link')); } catch { return normCode(raw); } };   // the QR holds a link (…/?link=CODE) so a normal camera app works too
+S.link = { code: '', msg: '', busy: false };
+{ const p = new URLSearchParams(location.search).get('link');   // opened from a scanned QR link: fill in the code, ask before linking
+  if (p) { S.link.code = fmtCode(p); history.replaceState(history.state, '', location.pathname + location.hash); } }
+const CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><path d="M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 16h3"/></svg>';
+const linkForm = () => `
+  <ol class="steps"><li>Find the QR code on the machine's display</li><li>Scan it with this phone</li><li>The machine shows up on your dashboard</li></ol>
+  <div class="actions"><button class="btn primary" data-act="scan"${S.link.busy ? ' disabled' : ''}>${CAM}Scan QR code</button></div>
+  <p class="or">Or type the code shown under the QR code</p>
+  <form class="code-row" id="linkf" novalidate><input name="code" value="${esc(S.link.code)}" placeholder="XXXX-XXXX" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Link code" enterkeyhint="go">
+    <button class="btn ghost" type="submit"${S.link.busy ? ' disabled' : ''}>${S.link.busy ? '<span class="spin"></span>' : 'Link'}</button></form>
+  <p class="auth-msg" role="alert">${esc(S.link.msg)}</p>`;
+const linkPage = () => `${simpleHead()}<section class="card glass lk"><h1 class="display">Link your first machine</h1>
+  <p>Connect your Vlex machine to see its sales, stock and alerts here</p>${linkForm()}</section>`;
+const sheetLink = () => `${sheetHead('Link a machine', 'Scan the QR code on its display')}${linkForm()}`;
+async function linkCode(raw) {
+  const code = codeFrom(raw);
+  S.link.code = fmtCode(code);
+  if (code.length !== 8) { S.link.msg = 'The code has 8 letters and numbers, like K7QM-3XPA'; return render(); }
+  S.link.busy = true; S.link.msg = ''; render();
+  const { data, error } = await sb.rpc('link_machine', { p_code: code });
+  S.link.busy = false;
+  if (error) {
+    S.link.msg = /invalid_code/.test(error.message) ? "This code doesn't match a machine waiting to be linked. Check the code on the display"
+      : /duplicate key/.test(error.message) ? 'You already have a machine with this number. Ask Vlex to check it' : error.message;
+    return render();
+  }
+  S.link.code = '';
+  if (stack.length) closeSheet();
+  toast(`${data.code} linked · ${data.name}`);
+  loadMachines();
+}
+let scanStop = null;
+async function startScan() {
+  S.link.msg = '';
+  if (!navigator.mediaDevices?.getUserMedia) { S.link.msg = "The camera isn't available here. Type the code instead"; return render(); }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
+  catch (e) { S.link.msg = e.name === 'NotAllowedError' ? 'Camera access is off. Allow it, or type the code instead' : "Couldn't open the camera. Type the code instead"; return render(); }
+  const el = document.createElement('div');
+  el.className = 'scan';
+  el.innerHTML = '<video playsinline muted autoplay></video><div class="frame"></div><p>Point the camera at the QR code on the display</p><button class="btn ghost" type="button">Cancel</button>';
+  $('.screen').append(el);
+  let done = false;
+  scanStop = () => { done = true; stream.getTracks().forEach(t => t.stop()); el.remove(); scanStop = null; };
+  el.querySelector('button').onclick = () => scanStop();
+  const video = el.querySelector('video'); video.srcObject = stream; video.play().catch(() => {});
+  const read = await qrReader();
+  if (!read) { scanStop?.(); S.link.msg = "Couldn't start the scanner. Type the code instead"; return render(); }
+  while (!done) {
+    const raw = video.readyState >= 2 ? await read(video).catch(() => null) : null;
+    if (done) return;
+    if (raw && codeFrom(raw).length === 8) { scanStop(); return linkCode(raw); }
+    await new Promise(r => setTimeout(r, 150));
+  }
+}
+async function qrReader() {   // the phone's own QR reader when it has one, else jsQR
+  if ('BarcodeDetector' in window) try { const d = new BarcodeDetector({ formats: ['qr_code'] }); return async v => (await d.detect(v))[0]?.rawValue; } catch {}
+  if (!window.jsQR) await new Promise(ok => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; s.onload = s.onerror = ok; document.head.append(s); });
+  if (!window.jsQR) return null;
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  return async v => { const w = c.width = Math.min(640, v.videoWidth), h = c.height = Math.round(v.videoHeight * w / v.videoWidth); x.drawImage(v, 0, 0, w, h); return window.jsQR(x.getImageData(0, 0, w, h).data, w, h)?.data; };
+}
+document.addEventListener('submit', e => { if (e.target.id === 'linkf') { e.preventDefault(); linkCode(e.target.elements.code.value); } });
 const AUTH_ERR = { 'Invalid login credentials': 'Email or password is wrong', 'Email not confirmed': 'Confirm your email first, the link is in your inbox' };
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'auth' || !sb) return;
@@ -612,6 +679,7 @@ function sheetSort() {
     <span style="flex:1;font-weight:500">${n}</span>${k === S.sort ? `<span style="color:var(--acc)">${icon('check', 3).replace('<svg', '<svg style="width:20px;height:20px"')}</span>` : ''}</button>`).join('')}`;
 }
 
+const appVersion = () => { const v = window.VlexApp; return !v ? 'Web' : v.version ? v.version() : v.getItem ? '0.10-test' : '0.9-test or older'; };   // the Android app tells its own version from 0.11
 function sheetProfile() {
   const pref = (k, title, sub) => `<div class="check"><span style="flex:1"><span style="display:block;font-weight:500">${title}</span><span class="muted" style="font-size:12px">${sub}</span></span>
     <button class="toggle" data-act="pref:${k}" aria-pressed="${!!S.prefs[k]}" aria-label="${title}"></button></div>`;
@@ -619,8 +687,8 @@ function sheetProfile() {
   <p class="label">Notifications</p>
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
-  <div class="kv"><span>Version</span><span>0.9 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>
-  <div class="actions"><button class="btn ghost" data-act="signout">Sign out</button></div>`;
+  <div class="kv"><span>Version</span><span>${appVersion()}</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>
+  <div class="actions"><button class="btn ghost" data-act="linksheet">Link a machine</button><button class="btn ghost" data-act="signout">Sign out</button></div>`;
 }
 
 function sheetSearch() {
@@ -644,7 +712,8 @@ function renderView() {
   document.body.classList.toggle('signed-out', !inApp());
   if (!inApp()) { $('#view').innerHTML = loginPage(); return; }   // every way in (back button, re-renders) lands here
   const ready = S.data === 'ready' && MACHINES.length > 0;
-  $('#view').innerHTML = S.data !== 'ready' ? dataPage() : !MACHINES.length ? emptyPage() : PAGES[S.tab]();
+  document.body.classList.toggle('linking', S.data === 'ready' && !MACHINES.length);   // no machines yet: only the link page, no tab bar
+  $('#view').innerHTML = S.data !== 'ready' ? dataPage() : !MACHINES.length ? linkPage() : PAGES[S.tab]();
   $('#scroll').classList.toggle('flush', S.tab === 'home' && ready);
   const cur = S.tab === 'machines' && S.mview === 'map' ? 'map' : 'tab:' + S.tab;
   document.querySelectorAll('#tabbar button').forEach(b => { const on = b.dataset.act === cur; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
@@ -676,6 +745,7 @@ function setTab(t, mview = S.mview) {
   $('#scroll').scrollTop = 0; renderSheet(); renderView();
 }
 addEventListener('popstate', () => {
+  scanStop?.();   // back button closes the scanner
   const st = history.state || { tab: 'home', mview: S.mview, d: 0 }, pageChanged = st.tab !== S.tab || st.mview !== S.mview;
   stack.splice(0, stack.length, ...(snaps[st.d] || []));
   S.tab = st.tab; S.mview = st.mview;
@@ -699,6 +769,8 @@ const ACT = {
   search: () => { openSheet(sheetSearch); setTimeout(() => $('#q')?.focus(), 350); },
   q: v => { S.q = v; const i = $('#q'); if (i) i.value = v; $('#results').innerHTML = searchResults(); },
   profile: () => openSheet(sheetProfile),
+  linksheet: () => { S.link.msg = ''; openSheet(sheetLink); },
+  scan: () => startScan(),
   report: p => { if (p) S.period = p; remember('report:' + S.period, icon('doc', 1.8), PER[S.period].label + ' report'); setTab('reports'); renderView(); },
   back: () => history.back(),
   sort: () => openSheet(sheetSort),
@@ -742,7 +814,7 @@ document.addEventListener('click', e => {
   ACT[i < 0 ? a : a.slice(0, i)]?.(i < 0 ? undefined : a.slice(i + 1), el);
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
-document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; $('#results').innerHTML = searchResults(); } });
+document.addEventListener('input', e => { if (e.target.form?.id === 'linkf') { e.target.value = S.link.code = fmtCode(e.target.value); return; } if (e.target.id === 'q') { S.q = e.target.value; $('#results').innerHTML = searchResults(); } });
 
 // "Live": a new sample sale every 20 s
 setInterval(() => {

@@ -69,6 +69,29 @@
   .note { color: var(--faint); font-size: 12px; margin-top: 8px; }
   .empty { color: var(--muted); padding: 16px 0; }
   .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--raised); border: 1px solid var(--edge); border-radius: var(--r-in); padding: 10px 16px; }
+  .panel .head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .panel .head h2 { margin: 0; }
+  .panel .head .btn { margin-left: auto; }
+  .lcode { font: 500 13px ui-monospace, Menlo, monospace; letter-spacing: .06em; color: var(--muted); }
+  .kv .btn { height: 30px; padding: 0 10px; font-size: 12px; }
+  .kv.m { align-items: center; }
+  .modal { position: fixed; inset: 0; background: rgb(0 0 0 / .6); display: grid; place-items: center; padding: 16px; z-index: 20; }
+  .dialog { width: min(440px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--r); padding: 24px; }
+  .dialog h2 { font-size: 18px; font-weight: 500; }
+  .dialog .sub { color: var(--muted); margin: 4px 0 8px; }
+  .dialog select { width: 100%; height: 44px; border-radius: var(--r-in); background: var(--raised); border: 1px solid var(--edge); color: var(--text); font: inherit; padding: 0 10px; }
+  .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+  /* stand-in for the machine's own display */
+  .screen { background: #f4f5f2; color: #111; border-radius: 12px; padding: 20px; text-align: center; border: 10px solid #16191d; }
+  .screen .who { font-size: 12px; color: #555; display: flex; justify-content: space-between; }
+  .screen h3 { font-size: 20px; font-weight: 600; margin-top: 16px; }
+  .screen p { font-size: 13px; color: #555; margin-top: 2px; }
+  .screen .qr { width: 200px; height: 200px; margin: 16px auto 8px; }
+  .screen .qr svg { width: 100%; height: 100%; display: block; }
+  .screen .code { font: 600 22px ui-monospace, Menlo, monospace; letter-spacing: .12em; }
+  .screen .wait { margin-top: 12px; font-size: 13px; color: #555; display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .screen .done { padding: 56px 0; }
+  .screen .done b { display: block; font-size: 20px; font-weight: 600; }
   @media (max-width: 860px) {
     .top, main { padding-left: 16px; padding-right: 16px; }
     .stats { grid-template-columns: 1fr 1fr; }
@@ -80,7 +103,9 @@
 <body>
 <div id="root"></div>
 <div class="toast" id="toast" hidden></div>
+<div id="modal"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="../config.js"></script>
 <script>
 // Vlex admin: a separate page from the app. Only accounts with app_metadata.role = 'admin' get past sign-in;
@@ -108,6 +133,12 @@ const who = u => u.full_name || u.email.split('@')[0];
 const day = d => new Date(d).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' });
 const S = { boot: true, user: null, users: [], machines: [], sel: null, busy: null, state: 'loading', err: '', msg: '' };
 const ownedBy = id => S.machines.filter(m => m.owner_id === id);
+const waiting = () => S.machines.filter(m => !m.owner_id);
+// one-time link code: 8 characters, no look-alikes (0/O, 1/I/L). shortcut: made here by the admin page; real machines will ask the database for theirs
+const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join(''); };
+const fmtCode = c => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
+const linkUrl = c => new URL('../?link=' + c, location.href).href;   // the app's address; opens the link page with the code filled in
+const qrSvg = text => { if (!window.qrcode) return ''; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
 
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
@@ -128,7 +159,7 @@ function detail() {
     <div class="kv"><span>Joined</span><span>${day(u.created_at)}</span></div>
     <div class="kv"><span>Machines</span><span class="num">${ms.length}${demo ? ` · ${demo} demo` : ''}</span></div>
     <p class="label">Machines</p>
-    ${ms.length ? ms.map(m => `<div class="kv"><span>${esc(m.code)} · ${esc(m.name)}</span><span>${esc(m.city)}${m.is_demo ? ' · demo' : ''}</span></div>`).join('') : '<div class="empty">No machines linked yet</div>'}
+    ${ms.length ? ms.map(m => `<div class="kv m"><span>${esc(m.code)} · ${esc(m.name)}</span><span>${esc(m.city)}${m.is_demo ? ' · demo' : ` <button class="btn ghost" data-unlink="${m.id}" ${S.busy ? 'disabled' : ''}>Unlink</button>`}</span></div>`).join('') : '<div class="empty">No machines linked yet</div>'}
     <p class="label">Add demo machines</p>
     <div class="chips">${[3, 5, 10, 14].map(n => `<button class="btn ghost" data-add="${n}" ${S.busy || n > free ? 'disabled' : ''}>${S.busy === 'add' + n ? '<span class="spin"></span>' : '+ '}${n}</button>`).join('')}</div>
     <p class="note">Placeholder machines at real locations. The app shows sample sales and stock for them${free < 14 ? ` · ${free} locations left` : ''}</p>
@@ -136,23 +167,46 @@ function detail() {
   </div>`;
 }
 
+function modal() {
+  const M = S.modal;
+  if (!M) return '';
+  if (M.kind === 'new') return `<div class="modal"><form class="dialog" id="newm"><h2>New machine</h2>
+    <p class="sub">A test machine waiting to be linked, with its own QR code, like a real machine shows on its display</p>
+    <label class="field"><span>Location</span><select name="place">${PLACES.map((p, i) => `<option value="${i}">${esc(p[0])} · ${esc(p[1])}</option>`).join('')}</select></label>
+    <div class="btns"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" ${S.busy ? 'disabled' : ''}>${S.busy === 'new' ? '<span class="spin"></span>' : ''}Create machine</button></div></form></div>`;
+  const m = S.machines.find(x => x.id === M.id);
+  if (!m) return '';
+  const owner = m.owner_id && S.users.find(u => u.id === m.owner_id);
+  return `<div class="modal"><div class="dialog"><h2>Machine display</h2><p class="sub">Stands in for the screen on the machine. Scan it with the Vlex app</p>
+    <div class="screen"><div class="who"><span>${esc(m.code)}</span><span>${esc(m.name)}</span></div>
+      ${m.owner_id ? `<div class="done"><b>Linked</b><p>to ${esc(owner ? owner.email : 'an account')}</p></div>`
+        : `<h3>Link this machine</h3><p>Scan with the Vlex app, or type the code</p><div class="qr">${qrSvg(linkUrl(m.link_code))}</div>
+           <div class="code">${fmtCode(m.link_code)}</div><div class="wait"><span class="spin"></span>Waiting for a customer to scan</div>`}</div>
+    <div class="btns"><button class="btn ghost" data-close>Close</button></div></div></div>`;
+}
+let poll;   // while a display is open, check every 3 s whether someone linked it
+function watch() { clearInterval(poll); if (S.modal?.kind === 'display') poll = setInterval(() => S.modal?.kind === 'display' ? load() : clearInterval(poll), 3000); }
+
 function dashView() {
   const top = `<div class="top">${LOGO}<b>Vlex admin</b><span class="me">${esc(S.user.email)}</span><button class="btn ghost" id="signout">Sign out</button></div>`;
   if (S.state !== 'ready') return top + `<main><div class="panel">${S.state === 'error'
     ? `<h2>Couldn't load users</h2><p class="muted">${esc(S.err)}</p><p style="margin-top:16px"><button class="btn ghost" id="retry">Try again</button></p>`
     : '<span class="spin"></span> <span class="muted">Loading users</span>'}</div></main>`;
-  const demo = S.machines.filter(m => m.is_demo).length, without = S.users.filter(u => !ownedBy(u.id).length).length;
+  const linked = S.machines.filter(m => m.owner_id).length, without = S.users.filter(u => !ownedBy(u.id).length).length, W = waiting();
   const stat = (l, v) => `<div class="stat"><span>${l}</span><b class="num">${v}</b></div>`;
   return top + `<main>
-    <div class="stats">${stat('Users', S.users.length)}${stat('Machines', S.machines.length)}${stat('Demo machines', demo)}${stat('Users without machines', without)}</div>
+    <div class="stats">${stat('Users', S.users.length)}${stat('Linked machines', linked)}${stat('Waiting to be linked', W.length)}${stat('Users without machines', without)}</div>
     <div class="cols">
       <div class="panel"><h2>Users</h2>${S.users.length ? `<table><thead><tr><th>User</th><th class="hide-sm">Joined</th><th class="r">Machines</th><th class="r">Demo</th></tr></thead><tbody>
         ${S.users.map(u => { const ms = ownedBy(u.id); return `<tr data-user="${u.id}" class="${u.id === S.sel ? 'sel' : ''}" tabindex="0">
           <td>${esc(who(u))}<div class="email">${esc(u.email)}</div></td><td class="hide-sm muted">${day(u.created_at)}</td>
           <td class="r num">${ms.length}</td><td class="r num muted">${ms.filter(m => m.is_demo).length}</td></tr>`; }).join('')}
         </tbody></table>` : '<div class="empty">No users yet</div>'}</div>
-      ${detail()}
-    </div></main>`;
+      <div>${detail()}
+      <div class="panel" style="margin-top:16px"><div class="head"><h2>Waiting to be linked</h2><button class="btn primary" data-new>New machine</button></div>
+        ${W.length ? W.map(m => `<div class="kv m"><span>${esc(m.code)} · ${esc(m.name)}<div class="lcode">${fmtCode(m.link_code)}</div></span><button class="btn ghost" data-show="${m.id}">Show QR</button></div>`).join('')
+          : '<div class="empty">No machines waiting. Create one to test linking</div>'}</div></div>
+    </div></main>${modal()}`;
 }
 
 function render() {
@@ -163,7 +217,7 @@ function render() {
 async function load() {
   const [u, m] = await Promise.all([
     sb.from('profiles').select('id, email, full_name, created_at').order('created_at'),
-    sb.from('machines').select('id, owner_id, code, name, city, is_demo').order('code'),
+    sb.from('machines').select('id, owner_id, code, name, city, is_demo, link_code, linked_at').order('code'),
   ]);
   const error = u.error || m.error;
   if (error) Object.assign(S, { state: 'error', err: error.message });
@@ -182,6 +236,27 @@ async function setUser(user) {
   Object.assign(S, { user, sel: null, state: 'loading' });
   render();
   if (user) load();
+}
+
+async function createMachine(i) {
+  const [name, city, lat, lng] = PLACES[i];
+  const n = Math.max(100, ...S.machines.filter(m => !m.is_demo).map(m => parseInt(m.code.replace(/\D/g, ''), 10) || 0)) + 1;
+  const row = { id: crypto.randomUUID(), owner_id: null, code: 'VX-' + n, name, city, lat, lng, is_demo: false, link_code: newCode() };
+  S.busy = 'new'; render();
+  const { error } = await sb.from('machines').insert(row);
+  S.busy = null;
+  if (error) { toast(error.message); return render(); }
+  await load();
+  S.modal = { kind: 'display', id: row.id }; render(); watch();
+}
+async function unlink(id) {
+  const m = S.machines.find(x => x.id === id);
+  if (!confirm(`Unlink ${m.code} · ${m.name}? It disappears from that account and gets a new link code.`)) return;
+  S.busy = 'unlink'; render();
+  const { error } = await sb.from('machines').update({ owner_id: null, link_code: newCode(), linked_at: null }).eq('id', id);
+  S.busy = null;
+  toast(error ? error.message : `${m.code} unlinked · new code ready`);
+  await load();
 }
 
 async function addDemo(n) {
@@ -205,6 +280,7 @@ async function delDemo() {
 }
 
 document.addEventListener('submit', async e => {
+  if (e.target.id === 'newm') { e.preventDefault(); return createMachine(+new FormData(e.target).get('place')); }
   if (e.target.id !== 'signin') return;
   e.preventDefault();
   const f = new FormData(e.target);
@@ -215,18 +291,23 @@ document.addEventListener('submit', async e => {
   render();   // on success the SIGNED_IN event takes over
 });
 document.addEventListener('click', e => {
+  if (e.target.classList.contains('modal')) { S.modal = null; watch(); return render(); }   // click outside the dialog
   const t = e.target.closest('button, tr[data-user]');
   if (!t) return;
+  if ('new' in t.dataset) { S.modal = { kind: 'new' }; return render(); }
+  if ('close' in t.dataset) { S.modal = null; watch(); return render(); }
+  if (t.dataset.show) { S.modal = { kind: 'display', id: t.dataset.show }; render(); return watch(); }
+  if (t.dataset.unlink) return unlink(t.dataset.unlink);
   if (t.id === 'signout') sb.auth.signOut();
   else if (t.id === 'retry') { S.state = 'loading'; render(); load(); }
   else if (t.dataset.user) { S.sel = t.dataset.user; S.scrollTo = true; render(); }
   else if (t.dataset.add) addDemo(+t.dataset.add);
   else if ('del' in t.dataset) delDemo();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset?.user) e.target.click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.modal) { S.modal = null; watch(); render(); } if (e.key === 'Enter' && e.target.dataset?.user) e.target.click(); });
 
 sb.auth.onAuthStateChange((ev, session) => {
-  if (ev === 'SIGNED_OUT') { Object.assign(S, { user: null, users: [], machines: [], sel: null }); return render(); }
+  if (ev === 'SIGNED_OUT') { Object.assign(S, { user: null, users: [], machines: [], sel: null, modal: null }); watch(); return render(); }
   if (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN') setTimeout(() => setUser(session?.user || null));   // outside the auth lock
 });
 render();

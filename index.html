@@ -309,6 +309,27 @@
   .tabbar button.dot::after { content: ""; position: absolute; top: 8px; left: calc(50% + 6px); width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
 
 
+  /* link a machine */
+  .linking .tabbar { display: none; }
+  .lk h1 { font-size: 26px; line-height: 1.15; }
+  .lk > p { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .steps { list-style: none; margin: 24px 0 8px; display: grid; gap: 12px; counter-reset: step; }
+  .steps li { display: flex; align-items: center; gap: 12px; font-size: 14px; counter-increment: step; }
+  .steps li::before { content: counter(step); width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%;
+    background: var(--glass-2); border: 1px solid var(--edge); font-size: 13px; font-weight: 500; }
+  .or { text-align: center; font-size: 13px; color: var(--muted); margin-top: 24px; }
+  .code-row { display: flex; gap: 8px; margin-top: 8px; }
+  .code-row input { flex: 1; height: 48px; border-radius: var(--r-in); background: var(--glass-2); border: 1px solid var(--edge); color: var(--text); font: 500 16px var(--sans);
+    letter-spacing: .08em; text-transform: uppercase; padding: 0 16px; outline: none; user-select: text; -webkit-user-select: text; font-variant-numeric: tabular-nums; }
+  .code-row input:focus { border-color: var(--acc); }
+  .code-row input::placeholder { color: rgb(255 255 255 / .35); }
+  .code-row .btn { flex: none; min-width: 72px; }
+  .scan { position: absolute; inset: 0; z-index: 40; background: #000; display: grid; place-items: center; overflow: hidden; }
+  .scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .scan .frame { position: relative; width: 240px; height: 240px; border-radius: 24px; border: 2px solid var(--acc); box-shadow: 0 0 0 100vmax rgb(0 0 0 / .5); }
+  .scan p { position: absolute; top: max(56px, env(safe-area-inset-top)); left: 24px; right: 24px; text-align: center; font-size: 15px; }
+  .scan .btn { position: absolute; left: 24px; right: 24px; bottom: max(32px, env(safe-area-inset-bottom)); }
+
   /* sign in */
   .signed-out .tabbar { display: none; }
   .auth { padding-top: max(48px, env(safe-area-inset-top)); }
