@@ -35,6 +35,7 @@ const ICON = {
   bottle: '<path d="M8 3h8M9 3v3L7 9v11a1 1 0 001 1h8a1 1 0 001-1V9l-2-3V3"/><path d="M7 13h10"/>',
   doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
   bell: '<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
 };
 const icon = (k, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -333,7 +334,8 @@ function machinesPage() {
   return `${pageHead('Machines', `${online()} of ${MACHINES.length} online`)}
   ${MACHINES.some(m => m.lat != null) ? mapView() : ''}
   <div class="chips">${Object.keys(groups).map(k => `<button class="chip ${k === S.mfilter ? 'on' : ''}" data-act="mfilter:${k}">${names[k]} · ${groups[k].length}</button>`).join('')}</div>
-  ${list.length ? list.map(m => machineRow(m)).join('') : `<div class="card glass empty"><b>No machines here</b>Try another filter</div>`}`;
+  ${list.length ? list.map(m => machineRow(m)).join('') : `<div class="card glass empty"><b>No machines here</b>Try another filter</div>`}
+  <div class="actions"><button class="btn ghost" data-act="linksheet">${icon('plus')}Add machine</button></div>`;
 }
 
 function mapView() {
@@ -512,7 +514,7 @@ const linkForm = () => `
   <p class="auth-msg" role="alert">${esc(S.link.msg)}</p>`;
 const linkPage = () => `${simpleHead()}<section class="card glass lk"><h1 class="display">Link your first machine</h1>
   <p>Connect your Vlex machine to see its sales, stock and alerts here</p>${linkForm()}</section>`;
-const sheetLink = () => `${sheetHead('Link a machine', 'Scan the QR code on its display')}${linkForm()}`;
+const sheetLink = () => `${sheetHead('Add a machine', 'Scan the QR code on its display')}${linkForm()}`;
 async function linkCode(raw) {
   const code = codeFrom(raw);
   S.link.code = fmtCode(code);
@@ -685,7 +687,7 @@ function sheetProfile() {
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
   <div class="kv"><span>Version</span><span>${appVersion()}</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>
-  <div class="actions"><button class="btn ghost" data-act="linksheet">Link a machine</button><button class="btn ghost" data-act="signout">Sign out</button></div>`;
+  <div class="actions"><button class="btn ghost" data-act="linksheet">${icon('plus')}Add machine</button><button class="btn ghost" data-act="signout">Sign out</button></div>`;
 }
 
 function sheetSearch() {
