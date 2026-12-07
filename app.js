@@ -147,7 +147,7 @@ const stockBar = m => { const lvl = Math.round(stock(m) * 10), col = ST[status(m
   return `<div class="stock" aria-label="Stock ${Math.round(stock(m) * 100)}%">${Array.from({ length: 10 }, (_, i) => `<span style="${i < lvl ? 'background:' + col : ''}"></span>`).join('')}</div>`; };
 const LOGO = `<svg class="mark" viewBox="338 0 512 384" aria-label="Vlex"><path fill="#fff" d="M514.114,252.59L421.593,283.97L508.708,238.77L562.644,210.784L585.389,268.799L710.102,101.214L551.898,183.301L497.947,211.287L338.03,294.267L491.059,193.695L542.681,159.784L785.045,0.512L849.952,0.512L815.846,46.348L607.765,325.941L565.238,383.079L542.846,325.941L514.114,252.59Z"/><path fill="#fff" d="M415.404,0.512L480.313,0.512L524.716,113.9L598.359,88.384L519.184,140.406L519.187,140.39L480.222,166.003L415.404,0.512Z"/></svg>`;
 const pageHead = (title, sub) => `<header class="page"><button class="icon-btn back" data-act="back" aria-label="Back">${icon('chevL', 1.8)}</button><div><h1 class="display">${title}</h1><p class="muted">${sub}</p></div>
-  <button class="icon-btn ml-auto" data-act="search" aria-label="Search">${icon('search', 1.8)}</button><button class="avatar" data-act="profile" aria-label="Profile">MK</button></header>`;
+  <button class="icon-btn ml-auto" data-act="search" aria-label="Search">${icon('search', 1.8)}</button><button class="avatar" data-act="profile" aria-label="Profile">${initials()}</button></header>`;
 const machineRow = (m, right) => `<button class="row" data-act="machine:${m.id}">
   <div class="thumb">${dot(m)}</div>
   <div><div class="name">${esc(m.name)}</div><div class="facts"><span>${m.id} · ${ST[status(m)][0]}</span></div>${stockBar(m)}</div>
@@ -205,11 +205,11 @@ function home() {
     : `<button class="w wide calm" data-act="tab:alerts">${head('Alerts', 'check')}<div class="w-big">All clear</div><div class="w-sub">All machines running smoothly</div></button>`;
   return `
   <section class="hb">
-    <div class="hb-bar">${LOGO}<button class="avatar" data-act="profile" aria-label="Profile">MK</button></div>
+    <div class="hb-bar">${LOGO}<button class="avatar" data-act="profile" aria-label="Profile">${initials()}</button></div>
     <div class="hb-machines" aria-hidden="true"><img src="img/machines.svg" alt="" width="390" height="1164"></div>
     <div class="greet">
       <p class="display">${now.toLocaleDateString(LOCALE, { weekday: 'long' })}<b>${now.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}</b></p>
-      <small>Max Kunst · ${online()} of ${MACHINES.length} machines online</small></div>
+      <small>${esc(userName())} · ${online()} of ${MACHINES.length} machines online</small></div>
   </section>
 
   <div class="widgets">
@@ -421,6 +421,65 @@ function alertsPage() {
   <button class="more glass" data-act="profile" style="border-radius:20px">Notification settings</button>`;
 }
 
+const userName = () => S.user?.user_metadata?.full_name || S.user?.email?.split('@')[0] || '';
+const initials = () => userName().split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+
+/* ---------------- sign in (Supabase Auth) ---------------- */
+const CFG = window.VLEX_CONFIG || {};
+const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+const AUTH = {
+  signin: ['Sign in', 'Vlex fleet dashboard', [['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'current-password']], 'Sign in', ['reset', 'Forgot password']],
+  reset: ['Reset password', 'We email you a link to set a new one', [['email', 'Email', 'email', 'email']], 'Send reset link', ['signin', 'Back to sign in']],
+  newpass: ['Set a new password', 'At least 8 characters', [['password', 'New password', 'password', 'new-password']], 'Save password', null],
+};
+function loginPage() {
+  const [title, sub, fields, btn, link] = AUTH[S.auth ||= 'signin'];
+  const why = sb ? '' : !CFG.supabaseUrl ? 'Sign-in is not set up yet' : 'Sign-in needs an internet connection';
+  return `<div class="auth">${LOGO}
+    <form class="card glass" id="auth" novalidate>
+      <h1 class="display">${title}</h1><p>${sub}</p>
+      ${fields.map(([id, label, type, ac]) => `<label class="field"><span>${label}</span><input name="${id}" type="${type}" autocomplete="${ac}" required${ac === 'new-password' ? ' minlength="8"' : ''}${id === 'email' ? ` value="${esc(S.authEmail || '')}"` : ''}></label>`).join('')}
+      <p class="auth-msg" role="alert">${why}</p>
+      <div class="actions"><button class="btn primary" type="submit"${sb ? '' : ' disabled'}>${btn}</button></div>
+      ${link ? `<button class="link" type="button" data-act="auth:${link[0]}">${link[1]}</button>` : ''}
+    </form></div>`;
+}
+function showApp() {
+  if (S.recovery) S.auth = 'newpass'; else if (S.auth === 'newpass') S.auth = 'signin';
+  renderSheet(); renderView();   // both show the sign-in screen and drop open sheets while signed out
+}
+const AUTH_ERR = { 'Invalid login credentials': 'Email or password is wrong', 'Email not confirmed': 'Confirm your email first, the link is in your inbox' };
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'auth' || !sb) return;
+  e.preventDefault();
+  const f = e.target, msg = f.querySelector('.auth-msg'), btn = f.querySelector('[type=submit]');
+  const say = (text, ok) => { msg.textContent = text; msg.classList.toggle('ok', !!ok); };
+  const email = f.elements.email?.value.trim(), password = f.elements.password?.value;
+  if (email !== undefined) S.authEmail = email;
+  if (S.auth === 'newpass' && password.length < 8) return say('Use at least 8 characters');
+  if (!f.checkValidity()) return say('Fill in every field');
+  const label = btn.textContent; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${label}`; say('');
+  let error;
+  try {
+    if (S.auth === 'signin') ({ error } = await sb.auth.signInWithPassword({ email, password }));
+    else if (S.auth === 'reset') {
+      ({ error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
+      if (!error) say('If that email has an account, the link is on its way', true);
+    } else {
+      ({ error } = await sb.auth.updateUser({ password }));
+      if (!error) { S.recovery = false; showApp(); toast('Password saved'); return; }
+    }
+  } catch { error = { message: 'No connection, try again' }; }
+  if (error) say(AUTH_ERR[error.message] || error.message);
+  if (document.contains(btn)) { btn.disabled = false; btn.textContent = label; }   // signed in: showApp already replaced the form
+});
+sb?.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') S.recovery = true;
+  const was = S.user?.id; S.user = session?.user ?? null;
+  if (S.user?.id !== was) S.tab = 'home';
+  setTimeout(showApp);   // outside the callback: Supabase asks not to await its calls in here
+});
+
 const PAGES = { home, machines: machinesPage, sales: salesPage, stock: stockPage, products: productsPage, reports: reportsPage, alerts: alertsPage };
 
 /* ---------------- sheets ---------------- */
@@ -501,11 +560,12 @@ function sheetSort() {
 function sheetProfile() {
   const pref = (k, title, sub) => `<div class="check"><span style="flex:1"><span style="display:block;font-weight:500">${title}</span><span class="muted" style="font-size:12px">${sub}</span></span>
     <button class="toggle" data-act="pref:${k}" aria-pressed="${!!S.prefs[k]}" aria-label="${title}"></button></div>`;
-  return `${sheetHead('Max Kunst', 'Owner · Vlex Vending', '<div class="avatar" style="width:52px;height:52px;font-size:16px">MK</div>')}
+  return `${sheetHead(esc(userName()), esc(S.user?.email || ''), `<div class="avatar" style="width:52px;height:52px;font-size:16px">${initials()}</div>`)}
   <p class="label">Notifications</p>
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
-  <div class="kv"><span>Version</span><span>0.9 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>`;
+  <div class="kv"><span>Version</span><span>0.9 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>
+  <div class="actions"><button class="btn ghost" data-act="signout">Sign out</button></div>`;
 }
 
 function sheetSearch() {
@@ -524,7 +584,10 @@ function searchResults() {
 }
 
 /* ---------------- rendering & navigation ---------------- */
+const inApp = () => !!S.user && !S.recovery;
 function renderView() {
+  document.body.classList.toggle('signed-out', !inApp());
+  if (!inApp()) { $('#view').innerHTML = loginPage(); return; }   // every way in (back button, re-renders) lands here
   $('#view').innerHTML = PAGES[S.tab]();
   $('#scroll').classList.toggle('flush', S.tab === 'home');
   const cur = S.tab === 'machines' && S.mview === 'map' ? 'map' : 'tab:' + S.tab;
@@ -533,6 +596,7 @@ function renderView() {
 }
 function renderSheet(fresh) {
   const wrap = $('#sheetWrap'), sh = $('#sheet');
+  if (!inApp()) stack.length = 0;
   if (!stack.length) { wrap.classList.remove('open'); sheetOpener?.focus?.({ preventScroll: true }); sheetOpener = null; return; }
   sh.innerHTML = '<div class="grab"></div>' + stack[stack.length - 1]();
   if (fresh) sh.scrollTop = 0;
@@ -608,6 +672,8 @@ const ACT = {
   pref: k => { S.prefs[k] = !S.prefs[k]; try { localStorage.setItem('vlex-prefs', JSON.stringify(S.prefs)); } catch {} renderSheet(); toast(S.prefs[k] ? 'Notification on' : 'Notification off'); },
   copy: () => copyText(reportText().map(([k, v]) => `${k}: ${v}`).join('\n')),
   close: () => closeSheet(),
+  auth: mode => { S.auth = mode; showApp(); $('#auth input')?.focus(); },
+  signout: async () => { await sb?.auth.signOut(); toast('Signed out'); },
 };
 
 document.addEventListener('click', e => {
@@ -626,7 +692,7 @@ setInterval(() => {
   if ($('#txlist') && S.payf === 'all') $('#txlist').innerHTML = SALES.slice(0, S.salesN).map(saleRow).join('');
 }, 20000);
 
-renderView();
+if (!sb) showApp();   // otherwise onAuthStateChange shows sign-in or the dashboard once it knows
 
 window.VlexApp?.statusBar('#777C7F', 0);   // Android shell: status bar matches the home header's top
 
