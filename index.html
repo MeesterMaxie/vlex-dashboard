@@ -81,10 +81,10 @@
   .hb-bar .mark { width: 46px; height: 36px; }
 
   .hb .avatar { width: 64px; height: 44px; border-radius: 999px; margin-left: auto; box-shadow: none; }
-  .greet { position: relative; z-index: 1; margin: 32px 0 0; }
+  .greet { position: relative; z-index: 1; margin: 28px 0 0; }   /* keep .hb under 209px: machines.svg's backdrop ends there and must be clipped by the panel */
   .greet p { font-size: 30px; line-height: 1.05; letter-spacing: -.02em; }
   .greet p b { font-weight: 400; display: block; }
-  .greet small { display: block; font-size: 12px; color: var(--muted); margin-top: 24px; font-variant-numeric: tabular-nums; }
+  .greet small { display: block; font-size: 12px; color: var(--muted); margin-top: 16px; font-variant-numeric: tabular-nums; }
   .hb-machines img { position: absolute; top: 0; right: 0; width: 390px; height: auto; pointer-events: none; }   /* machines.svg is the full 390-wide home artboard from Affinity: pinned top-right so the machines land where they were placed */
   /* combined sales + revenue tile; expands in place and pushes the tiles below down */
   .sx-top { display: block; width: 100%; text-align: left; color: inherit; }
