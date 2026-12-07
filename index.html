@@ -333,21 +333,44 @@
 
   /* sign in */
   .signed-out .tabbar { display: none; }
-  .auth { padding-top: max(48px, env(safe-area-inset-top)); }
-  .auth > .mark { width: 46px; height: 36px; margin: 0 0 40px 4px; }
-  .auth h1 { font-size: 26px; line-height: 1.15; }
-  .auth .card > p { font-size: 13px; color: var(--muted); margin-top: 4px; }
-  .field { display: block; margin-top: 16px; }
-  .field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-  .field input { width: 100%; height: 48px; border-radius: var(--r-in); background: var(--glass-2); border: 1px solid var(--edge); color: var(--text);
-    font: 16px var(--sans); padding: 0 16px; outline: none; user-select: text; -webkit-user-select: text; transition: border-color .2s; }
-  .field input:focus { border-color: var(--acc); }
-  .remember { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; cursor: pointer; width: fit-content; }
-  .remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--acc); cursor: pointer; }
+  /* one frosted card over the blurred photo, a sharp photo inset at its top, the main action as a white pill below it */
+  .signed-out .screen::before { filter: blur(18px) brightness(.85); transform: scale(1.12); }
+  .signed-out .scroll { display: flex; flex-direction: column; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .signed-out #view { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .auth { padding: 24px 0; }
+  .a-card { position: relative; border-radius: 40px; padding: 14px; background: rgb(70 66 70 / .38); }
+  .a-card::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: rgb(255 255 255 / .3); }
+  .a-hero { position: relative; aspect-ratio: 390 / 205; border-radius: 28px; overflow: hidden; background: #8a8d90 url(img/machines.svg) 0 0 / 100% auto no-repeat; }   /* top of the home artwork: backdrop + machines */
+  .a-back { position: absolute; top: 12px; left: 12px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgb(30 30 34 / .45);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .a-back svg { width: 18px; height: 18px; }
+  .a-chips { position: absolute; left: 14px; top: 14px; display: flex; gap: 8px; }
+  .a-back ~ .a-chips { left: 56px; }
+  .a-chips span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12px;
+    background: rgb(30 30 34 / .4); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .a-chips svg { width: 14px; height: 14px; }
+  .a-body { padding: 24px 14px 14px; }
+  .a-body h1 { font-size: 20px; font-weight: 400; line-height: 1.2; padding-bottom: 14px; border-bottom: 1px solid rgb(255 255 255 / .28); }
+  .a-body > p { font-size: 14px; color: rgb(255 255 255 / .82); margin-top: 14px; }
+  .a-body > p b { font-weight: 500; color: #fff; }
+  .a-cta { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+  .pill { height: 48px; padding: 0 28px; border-radius: 999px; font-weight: 500; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
+  .pill.light { background: #fff; color: #111; }
+  .pill.dark { background: rgb(30 30 34 / .5); border: 1px solid rgb(255 255 255 / .12); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .field { display: block; margin-top: 14px; }
+  .field span { display: block; font-size: 13px; color: rgb(255 255 255 / .75); margin: 0 0 6px 4px; }
+  .field input { width: 100%; height: 48px; border-radius: 999px; background: rgb(20 20 24 / .35); border: 1px solid transparent; color: var(--text);
+    font: 16px var(--sans); padding: 0 20px; outline: none; user-select: text; -webkit-user-select: text; transition: border-color .2s; }
+  .field input::placeholder { color: rgb(255 255 255 / .38); }
+  .field input:focus { border-color: rgb(255 255 255 / .5); }
+  .a-body .link { display: inline-block; margin: 8px 0 0; padding: 8px 4px; }
+  .a-links { display: flex; justify-content: space-between; flex-wrap: wrap; margin-top: 6px; }
+  .remember { display: flex; align-items: center; gap: 8px; margin: 16px 0 0 4px; font-size: 14px; cursor: pointer; width: fit-content; }
+  .remember input { width: 20px; height: 20px; margin: 0; accent-color: #fff; cursor: pointer; }
   .dbg { margin: 16px 4px 0; font-size: 12px; color: var(--muted); }   /* TEMPORARY sign-in diagnostics */
   .dbg summary { cursor: pointer; padding: 8px 0; }
   .dbg pre { white-space: pre-wrap; word-break: break-word; font: 11px/1.5 ui-monospace, Menlo, monospace; padding: 12px; border-radius: var(--r-in); background: rgb(0 0 0 / .35); user-select: text; -webkit-user-select: text; max-height: 50dvh; overflow: auto; }
-  .auth-msg { font-size: 13px; color: var(--red); margin-top: 16px; }
+  .auth-msg { font-size: 13px; color: #ffb4a8; margin: 14px 0 0 4px; }
   .auth-msg.ok { color: var(--green); }
   .auth-msg:empty { display: none; }
   .link { display: block; margin: 12px auto 0; padding: 8px 12px; font-size: 13px; color: var(--muted); }

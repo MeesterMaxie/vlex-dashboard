@@ -459,23 +459,31 @@ const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase
   dbg(`--- launch · app storage: ${app ? 'yes' : 'NO (old app or browser)'} · remember: ${remembered() ? 'on' : 'off'}`);
   if (k) dbg(`stored session · app: ${app ? peek(app, k) : '-'} · local: ${peek(localStorage, k)} · session: ${peek(sessionStorage, k)}`); }
 const AUTH = {
-  signin: ['Sign in', 'Vlex fleet dashboard', [['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'current-password']], 'Sign in', ['reset', 'Forgot password']],
-  reset: ['Reset password', 'We email you a link to set a new one', [['email', 'Email', 'email', 'email']], 'Send reset link', ['signin', 'Back to sign in']],
-  newpass: ['Set a new password', 'At least 8 characters', [['password', 'New password', 'password', 'new-password']], 'Save password', null],
+  // mode: [title, text, fields [name, label, type, autocomplete], button, links [mode, label]]
+  signin: ['Sign in', 'Welcome back', [['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'current-password']], 'Sign in', [['reset', 'Forgot password'], ['signup', 'New here? Sign up']]],
+  signup: ['Sign up', 'Create your Vlex account', [['name', 'Name', 'text', 'name'], ['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'new-password']], 'Create account', [['signin', 'Have an account? Sign in']]],
+  reset: ['Reset password', 'We email you a link to set a new one', [['email', 'Email', 'email', 'email']], 'Send reset link', [['signin', 'Back to sign in']]],
+  newpass: ['Set a new password', 'At least 8 characters', [['password', 'New password', 'password', 'new-password']], 'Save password', []],
 };
+const authHero = back => `<div class="a-hero">${back ? `<button class="a-back" type="button" data-act="auth:${back}" aria-label="Back">${icon('chevL')}</button>` : ''}
+  <div class="a-chips"><span>${icon('trend')}Live sales</span><span>${icon('box')}Stock alerts</span></div></div>`;
 function loginPage() {
-  const [title, sub, fields, btn, link] = AUTH[S.auth ||= 'signin'];
+  S.auth ||= 'start';
   const why = sb ? '' : !CFG.supabaseUrl ? 'Sign-in is not set up yet' : 'Sign-in needs an internet connection';
-  return `<div class="auth">${LOGO}
-    <form class="card glass" id="auth" novalidate>
-      <h1 class="display">${title}</h1><p>${sub}</p>
-      ${fields.map(([id, label, type, ac]) => `<label class="field"><span>${label}</span><input name="${id}" type="${type}" autocomplete="${ac}" required${ac === 'new-password' ? ' minlength="8"' : ''}${id === 'email' ? ` value="${esc(S.authEmail || '')}"` : ''}></label>`).join('')}
+  const dbgBox = `<details class="dbg"><summary>Sign-in diagnostics</summary><pre>${esc(dbgRead().join('\n'))}</pre><button class="link" type="button" data-act="dbgcopy">Copy</button></details>`;
+  const card = (back, body) => `<div class="a-card glass">${authHero(back)}<div class="a-body">${body}</div></div>`;
+  if (S.auth === 'start') return `<div class="auth">${card('', `<h1>Vlex dashboard</h1><p>Sales, stock and alerts for your vending machines, wherever you are</p>
+      <p class="auth-msg" role="alert">${why}</p>`)}
+    <div class="a-cta"><button class="pill light" type="button" data-act="auth:signin">Sign in</button><button class="pill dark" type="button" data-act="auth:signup">Sign up</button></div>${dbgBox}</div>`;
+  if (S.auth === 'sent') return `<div class="auth">${card('start', `<h1>Check your inbox</h1><p>We sent a link to <b>${esc(S.authEmail)}</b>. Open it to confirm your account, then sign in here</p>`)}
+    <div class="a-cta"><button class="pill light" type="button" data-act="auth:signin">Sign in</button></div></div>`;
+  const [title, sub, fields, btn, links] = AUTH[S.auth];
+  return `<div class="auth"><form id="auth" novalidate>${card(S.auth === 'newpass' ? '' : S.auth === 'reset' ? 'signin' : 'start', `<h1>${title}</h1><p>${sub}</p>
+      ${fields.map(([id, label, type, ac]) => `<label class="field"><span>${label}</span><input name="${id}" type="${type}" autocomplete="${ac}" required${ac === 'new-password' ? ' minlength="8" placeholder="At least 8 characters"' : ''}${id === 'email' ? ` value="${esc(S.authEmail || '')}"` : ''}></label>`).join('')}
       ${S.auth === 'signin' ? `<label class="remember"><input type="checkbox" name="remember"${remembered() ? ' checked' : ''}><span>Remember me</span></label>` : ''}
       <p class="auth-msg" role="alert">${why}</p>
-      <div class="actions"><button class="btn primary" type="submit"${sb ? '' : ' disabled'}>${btn}</button></div>
-      ${link ? `<button class="link" type="button" data-act="auth:${link[0]}">${link[1]}</button>` : ''}
-    </form>
-    <details class="dbg"><summary>Sign-in diagnostics</summary><pre>${esc(dbgRead().join('\n'))}</pre><button class="link" type="button" data-act="dbgcopy">Copy</button></details></div>`;
+      ${links.length ? `<div class="a-links">${links.map(([m, l]) => `<button class="link" type="button" data-act="auth:${m}">${l}</button>`).join('')}</div>` : ''}`)}
+    <div class="a-cta"><button class="pill light" type="submit"${sb ? '' : ' disabled'}>${btn}</button></div></form>${S.auth === 'signin' ? dbgBox : ''}</div>`;
 }
 function showApp() {
   if (S.recovery) S.auth = 'newpass'; else if (S.auth === 'newpass') S.auth = 'signin';
@@ -564,7 +572,9 @@ async function qrReader() {   // the phone's own QR reader when it has one, else
   return async v => { const w = c.width = Math.min(640, v.videoWidth), h = c.height = Math.round(v.videoHeight * w / v.videoWidth); x.drawImage(v, 0, 0, w, h); return window.jsQR(x.getImageData(0, 0, w, h).data, w, h)?.data; };
 }
 document.addEventListener('submit', e => { if (e.target.id === 'linkf') { e.preventDefault(); linkCode(e.target.elements.code.value); } });
-const AUTH_ERR = { 'Invalid login credentials': 'Email or password is wrong', 'Email not confirmed': 'Confirm your email first, the link is in your inbox' };
+const AUTH_ERR = { 'Invalid login credentials': 'Email or password is wrong', 'Email not confirmed': 'Confirm your email first, the link is in your inbox',
+  'User already registered': 'There is already an account with this email. Sign in instead', 'Signups not allowed for this instance': 'Signing up is closed right now',
+  'email rate limit exceeded': 'Too many emails sent for now. Try again in an hour' };
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'auth' || !sb) return;
   e.preventDefault();
@@ -572,7 +582,7 @@ document.addEventListener('submit', async e => {
   const say = (text, ok) => { msg.textContent = text; msg.classList.toggle('ok', !!ok); };
   const email = f.elements.email?.value.trim(), password = f.elements.password?.value;
   if (email !== undefined) S.authEmail = email;
-  if (S.auth === 'newpass' && password.length < 8) return say('Use at least 8 characters');
+  if ((S.auth === 'newpass' || S.auth === 'signup') && password.length < 8) return say('Use a password of at least 8 characters');
   if (!f.checkValidity()) return say('Fill in every field');
   const label = btn.textContent; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${label}`; say('');
   let error;
@@ -581,6 +591,11 @@ document.addEventListener('submit', async e => {
       try { f.elements.remember.checked ? sessionStorage.removeItem(REMEMBER) : sessionStorage.setItem(REMEMBER, '0'); } catch {}   // before signing in, so the session is saved in the right place
       ({ error } = await sb.auth.signInWithPassword({ email, password }));
       dbg(`sign in (remember ${f.elements.remember.checked ? 'on' : 'off'}): ${error ? error.message : 'ok'}`);
+    }
+    else if (S.auth === 'signup') {
+      let data;
+      ({ data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: f.elements.name.value.trim() || null }, emailRedirectTo: location.origin + location.pathname } }));
+      if (!error && !data.session) { S.auth = 'sent'; showApp(); return; }   // confirm by email first; with confirmation off Supabase signs straight in
     }
     else if (S.auth === 'reset') {
       ({ error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
@@ -743,7 +758,7 @@ function setTab(t) {
   stack.length = 0; S.tab = t; record();
   $('#scroll').scrollTop = 0; renderSheet(); renderView();
 }
-window.vlexBack = () => { if (scanStop) { scanStop(); return true; } if (depth() > 0) { history.back(); return true; } return false; };   // Android back button, see MainActivity
+window.vlexBack = () => { if (scanStop) { scanStop(); return true; } if (!inApp() && ['signin', 'signup', 'reset', 'sent'].includes(S.auth)) { S.auth = S.auth === 'reset' ? 'signin' : 'start'; showApp(); return true; } if (depth() > 0) { history.back(); return true; } return false; };   // Android back button, see MainActivity
 addEventListener('popstate', () => {
   scanStop?.();   // back button closes the scanner
   const st = history.state || { tab: 'home', d: 0 }, pageChanged = st.tab !== S.tab;
