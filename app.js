@@ -142,7 +142,7 @@ const payGroup = pay => pay === 'Card' ? 'card' : pay === 'Coins' ? 'coins' : 'm
 
 /* ---------------- state ---------------- */
 const loadPrefs = () => { try { return { offline: true, low: true, daily: false, ...JSON.parse(localStorage.getItem('vlex-prefs') || '{}') }; } catch { return { offline: true, low: true, daily: false }; } };
-const S = { tab: 'home', period: 'week', sort: 'pop', mview: 'list', mfilter: 'all', payf: 'all', salesN: 10, q: '', busy: {}, resolved: [], prefs: loadPrefs(), pick: {} };
+const S = { tab: 'home', period: 'week', sort: 'pop', mfilter: 'all', payf: 'all', salesN: 10, q: '', busy: {}, resolved: [], prefs: loadPrefs(), pick: {} };
 const remember = (act, ini, label) => { S.recent = [{ act, ini, label }, ...S.recent.filter(r => r.act !== act)].slice(0, 6); };
 S.recent = [];
 const stack = [];   // open bottom sheets (render functions), top = last
@@ -331,10 +331,9 @@ function machinesPage() {
   const names = { all: 'All', ok: 'Online', attention: 'Needs attention', off: 'Offline & maintenance' };
   const list = groups[S.mfilter];
   return `${pageHead('Machines', `${online()} of ${MACHINES.length} online`)}
-  <div class="seg glass"><button class="${S.mview === 'list' ? 'on' : ''}" data-act="mview:list">List</button><button class="${S.mview === 'map' ? 'on' : ''}" data-act="mview:map">Map</button></div>
-  ${S.mview === 'map' ? mapView() : `
+  ${MACHINES.some(m => m.lat != null) ? mapView() : ''}
   <div class="chips">${Object.keys(groups).map(k => `<button class="chip ${k === S.mfilter ? 'on' : ''}" data-act="mfilter:${k}">${names[k]} · ${groups[k].length}</button>`).join('')}</div>
-  ${list.length ? list.map(m => machineRow(m)).join('') : `<div class="card glass empty"><b>No machines here</b>Try another filter</div>`}`}`;
+  ${list.length ? list.map(m => machineRow(m)).join('') : `<div class="card glass empty"><b>No machines here</b>Try another filter</div>`}`;
 }
 
 function mapView() {
@@ -362,9 +361,7 @@ function mapView() {
       <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="rgb(255 255 255 / .08)"/></pattern>
       <linearGradient id="sea" x1="0" x2="1"><stop offset="0" stop-color="rgb(255 255 255 / .06)"/><stop offset="1" stop-color="rgb(255 255 255 / 0)"/></linearGradient></defs>
       <rect width="${W}" height="${H}" fill="url(#dots)"/><rect width="70" height="${H}" fill="url(#sea)"/>
-      <text x="12" y="40" font-size="11" fill="#a19b96">North Sea</text>${pins}</svg></div>
-    <div class="chips" style="margin-top:4px">${['ok', 'low', 'off', 'maint'].map(k => `<span class="chip" style="display:inline-flex;align-items:center;gap:6px"><span class="status" style="--c:${ST[k][1]};width:8px;height:8px"></span>${ST[k][0]}</span>`).join('')}</div>
-    <p class="sample">Tap a city to see its machines</p>`;
+      <text x="12" y="40" font-size="11" fill="#a19b96">North Sea</text>${pins}</svg></div>`;   // pin colours match the status dots in the list below
 }
 
 function salesPage() {
@@ -715,7 +712,7 @@ function renderView() {
   document.body.classList.toggle('linking', S.data === 'ready' && !MACHINES.length);   // no machines yet: only the link page, no tab bar
   $('#view').innerHTML = S.data !== 'ready' ? dataPage() : !MACHINES.length ? linkPage() : PAGES[S.tab]();
   $('#scroll').classList.toggle('flush', S.tab === 'home' && ready);
-  const cur = S.tab === 'machines' ? (S.mview === 'map' ? 'map' : 'mview:list') : 'tab:' + S.tab;
+  const cur = 'tab:' + S.tab;
   document.querySelectorAll('#tabbar button').forEach(b => { const on = b.dataset.act === cur; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   $('#tabbar [data-act="tab:alerts"]').classList.toggle('dot', alerts().length > 0);
 }
@@ -729,27 +726,27 @@ function renderSheet(fresh) {
 }
 const render = () => { renderView(); renderSheet(); };
 
-// History: one entry per page (tab + list/map view) and per open sheet, so the phone's back button retraces every step.
+// History: one entry per page and per open sheet, so the phone's back button retraces every step.
 // Sheets are functions, which history.state can't hold, so each entry's open sheets are kept in snaps[depth].
 let sheetOpener = null;
 const snaps = [[]];
 const depth = () => history.state?.d || 0;
-function record() { const d = depth() + 1; snaps[d] = stack.slice(); history.pushState({ tab: S.tab, mview: S.mview, d }, ''); }
-history.replaceState({ tab: S.tab, mview: S.mview, d: 0 }, '');
+function record() { const d = depth() + 1; snaps[d] = stack.slice(); history.pushState({ tab: S.tab, d }, ''); }
+history.replaceState({ tab: S.tab, d: 0 }, '');
 function openSheet(fn) { if (!stack.length) sheetOpener = document.activeElement; stack.push(fn); record(); renderSheet(true); $('#sheet').focus({ preventScroll: true }); }
 const closeSheet = () => history.back();               // popstate does the closing, so the phone's back button behaves the same
-function setTab(t, mview = S.mview) {
-  if (t === S.tab && mview === S.mview && !stack.length) { $('#scroll').scrollTo({ top: 0, behavior: 'smooth' }); return; }
+function setTab(t) {
+  if (t === S.tab && !stack.length) { $('#scroll').scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (t === 'home' && depth()) { history.go(-depth()); return; }   // Home tab: jump straight back to the first page
-  stack.length = 0; S.tab = t; S.mview = mview; record();
+  stack.length = 0; S.tab = t; record();
   $('#scroll').scrollTop = 0; renderSheet(); renderView();
 }
 window.vlexBack = () => { if (scanStop) { scanStop(); return true; } if (depth() > 0) { history.back(); return true; } return false; };   // Android back button, see MainActivity
 addEventListener('popstate', () => {
   scanStop?.();   // back button closes the scanner
-  const st = history.state || { tab: 'home', mview: S.mview, d: 0 }, pageChanged = st.tab !== S.tab || st.mview !== S.mview;
+  const st = history.state || { tab: 'home', d: 0 }, pageChanged = st.tab !== S.tab;
   stack.splice(0, stack.length, ...(snaps[st.d] || []));
-  S.tab = st.tab; S.mview = st.mview;
+  S.tab = st.tab;
   if (pageChanged) $('#scroll').scrollTop = 0;
   renderView(); renderSheet(true);
 });
@@ -787,8 +784,6 @@ const ACT = {
     if (n) { resolved(`${id} refilled · ${n} items`); toast(`${id} refilled · ${n} items`); }
     closeSheet();
   },
-  map: () => setTab('machines', 'map'),
-  mview: v => setTab('machines', v),
   mfilter: f => { S.mfilter = f; renderView(); },
   payf: f => { S.payf = f; S.salesN = 10; renderView(); },
   more: () => { S.salesN += 10; renderView(); },
