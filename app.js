@@ -57,25 +57,50 @@ const CAT = { 'Soft drinks': C.lime, Snacks: C.orange, Candy: C.white, Healthy: 
 const PW = sum(PRODUCTS.map(p => p.w));
 const P = id => PRODUCTS.find(p => p.id === id);
 
-const MACHINES = [
-  ['VX-01', 'Utrecht Centraal', 'Utrecht', 52.0894, 5.1100, 1.5, .8], ['VX-02', 'Jaarbeurs Hall 3', 'Utrecht', 52.0861, 5.1040, .9, .75],
-  ['VX-03', 'Amsterdam Sloterdijk', 'Amsterdam', 52.3890, 4.8380, 1.1, .7], ['VX-04', 'Basic-Fit A’dam Zuid', 'Amsterdam', 52.3390, 4.8730, 1.2, .72],
-  ['VX-05', 'Rotterdam Centraal', 'Rotterdam', 51.9244, 4.4690, 1.4, .78], ['VX-06', 'Markthal Rotterdam', 'Rotterdam', 51.9200, 4.4870, .8, .85],
-  ['VX-07', 'Erasmus Hall B', 'Rotterdam', 51.9170, 4.5260, 1.0, .18], ['VX-08', 'TU Delft Library', 'Delft', 52.0026, 4.3750, .7, .8],
-  ['VX-09', 'Office Park Hoofddorp', 'Hoofddorp', 52.3030, 4.6900, .4, .66], ['VX-10', 'Den Haag HS', 'Den Haag', 52.0700, 4.3240, .8, .74],
-  ['VX-11', 'Schiphol Plaza', 'Schiphol', 52.3090, 4.7620, 1.3, .7], ['VX-12', 'Leiden Hospital', 'Leiden', 52.1660, 4.4780, .9, .82],
-  ['VX-13', 'Eindhoven Strijp-S', 'Eindhoven', 51.4490, 5.4570, .6, .76], ['VX-14', 'Haarlem Station', 'Haarlem', 52.3880, 4.6380, .7, .9],
-].map(([id, name, city, lat, lng, w, fill]) => ({ id, name, city, lat, lng, w, fill, off: false, maint: false, issue: null, temp: 5 }));
+// Machines come from Supabase: each account sees the ones linked to it. Their sales, stock and status are still
+// generated sample data, seeded by the machine's id so a machine looks the same on every launch.
+// PLACES: real-sounding locations for demo machines added on the admin page. [name, city, lat, lng]
+const PLACES = [
+  ['Utrecht Centraal', 'Utrecht', 52.0894, 5.1100], ['Jaarbeurs Hall 3', 'Utrecht', 52.0861, 5.1040], ['Hoog Catharijne', 'Utrecht', 52.0900, 5.1110],
+  ['Utrecht Science Park', 'Utrecht', 52.0860, 5.1740], ['Amsterdam Sloterdijk', 'Amsterdam', 52.3890, 4.8380], ['Basic-Fit A’dam Zuid', 'Amsterdam', 52.3390, 4.8730],
+  ['Amsterdam Centraal', 'Amsterdam', 52.3791, 4.9003], ['Rotterdam Centraal', 'Rotterdam', 51.9244, 4.4690], ['Markthal Rotterdam', 'Rotterdam', 51.9200, 4.4870],
+  ['Erasmus Hall B', 'Rotterdam', 51.9170, 4.5260], ['Rotterdam Ahoy', 'Rotterdam', 51.8840, 4.4880], ['TU Delft Library', 'Delft', 52.0026, 4.3750],
+  ['Delft Station', 'Delft', 52.0067, 4.3566], ['Office Park Hoofddorp', 'Hoofddorp', 52.3030, 4.6900], ['Den Haag HS', 'Den Haag', 52.0700, 4.3240],
+  ['Den Haag Centraal', 'Den Haag', 52.0809, 4.3249], ['Schiphol Plaza', 'Schiphol', 52.3090, 4.7620], ['Leiden Hospital', 'Leiden', 52.1660, 4.4780],
+  ['Haarlem Station', 'Haarlem', 52.3880, 4.6380], ['Eindhoven Strijp-S', 'Eindhoven', 51.4490, 5.4570], ['Eindhoven Centraal', 'Eindhoven', 51.4433, 5.4810],
+  ['Groningen Hoofdstation', 'Groningen', 53.2105, 6.5641], ['Arnhem Centraal', 'Arnhem', 51.9850, 5.8987], ['Nijmegen Radboud', 'Nijmegen', 51.8225, 5.8650],
+  ['Zwolle Station', 'Zwolle', 52.5050, 6.0906], ['Breda Station', 'Breda', 51.5953, 4.7800], ['Amersfoort Centraal', 'Amersfoort', 52.1534, 5.3735],
+  ['Maastricht UMC+', 'Maastricht', 50.8335, 5.7090],
+];
+const MACHINES = [];   // the signed-in account's machines, filled by setMachines()
 const M = id => MACHINES.find(m => m.id === id);
-const MW = sum(MACHINES.map(m => m.w));
-Object.assign(M('VX-09'), { off: true, since: '2h ago' });
-Object.assign(M('VX-11'), { issue: 'cooling', temp: 9 });
-Object.assign(M('VX-13'), { maint: true });
-
+let MW = 1;
 const CAP = 8;
-MACHINES.forEach((m, mi) => {
-  m.slots = Array.from({ length: 30 }, (_, i) => ({ p: PRODUCTS[(i * 7 + mi * 3) % PRODUCTS.length], qty: Math.max(0, Math.min(CAP, Math.round(CAP * (m.fill + (rnd() - .5) * .6)))) }));
-});
+const seeded = key => {   // small deterministic random generator per machine
+  let x = [...String(key)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) % 2147483646 + 1;
+  return () => (x = x * 16807 % 2147483647) / 2147483647;
+};
+function setMachines(rows) {
+  MACHINES.splice(0, MACHINES.length, ...rows.map((r, i) => {
+    const R = seeded(r.id), m = { id: r.code, uid: r.id, name: r.name, city: r.city, lat: r.lat, lng: r.lng, demo: r.is_demo,
+      w: .4 + R() * 1.2, fill: .6 + R() * .35, off: false, maint: false, issue: null, temp: 5 };
+    const roll = R();   // about 1 in 5 machines has something to look at
+    if (roll < .05) Object.assign(m, { off: true, since: `${1 + Math.floor(R() * 5)}h ago` });
+    else if (roll < .1) Object.assign(m, { issue: 'cooling', temp: 8 + Math.floor(R() * 3) });
+    else if (roll < .14) m.maint = true;
+    else if (roll < .22) m.fill = .12 + R() * .12;
+    m.slots = Array.from({ length: 30 }, (_, k) => ({ p: PRODUCTS[(k * 7 + i * 3) % PRODUCTS.length], qty: Math.max(0, Math.min(CAP, Math.round(CAP * (m.fill + (R() - .5) * .6)))) }));
+    return m;
+  }));
+  MW = sum(MACHINES.map(m => m.w)) || 1;
+  SERIES = makeSeries(MACHINES.length / 14);   // sample revenue grows with the fleet (the 14-machine demo made ~€690 a day)
+  MACHINES.forEach(m => { const R = seeded(m.uid + 'week'); m.week = SERIES.week.now.map(v => v * m.w / MW * (.75 + .5 * R())); });
+  SALES.length = 0;
+  if (MACHINES.some(x => !x.off && !x.maint)) for (let t = Date.now() - 120e3, i = 0; i < 60; i++, t -= (1 + rnd() * 5) * 60e3) SALES.push(makeSale(t));
+  S.recent = [];
+  MACHINES.slice(0, 2).forEach(m => remember('machine:' + m.id, m.id, m.name));
+  remember('report:week', icon('doc', 1.8), 'Week report'); remember('product:cc', 'CC', P('cc').name);
+}
 const stock = m => sum(m.slots.map(s => s.qty)) / (m.slots.length * CAP);
 const empty = m => m.slots.filter(s => s.qty === 0).length;
 const needs = m => m.slots.filter(s => s.qty < CAP / 2);
@@ -100,17 +125,18 @@ const PER = {
 };
 const HOURS = [4, 9, 18, 26, 22, 30, 41, 64, 52, 33, 28, 36, 47, 39, 24, 15, 8];   // 06:00 … 22:00
 const jit = (a, k) => a.map(v => Math.round(v * (1 - k + 2 * k * rnd())));
-const SERIES = (() => {
-  const day = 690, hourly = HOURS.map(h => h / sum(HOURS) * day);
+let SERIES;
+const makeSeries = (k = 1) => {
+  const day = 690 * k, hourly = HOURS.map(h => h / sum(HOURS) * day);
   const m30 = Array.from({ length: 30 }, (_, i) => day * ([5, 6].includes(i % 7) ? .82 : 1.05));
   const yr = [.82, .85, .95, 1, 1.05, 1.1, .9, .88, 1.08, 1.1, 1.06, 1.12].map(f => f * day * 30.4);
   return {
     today: { labels: HOURS.map((_, i) => String(6 + i).padStart(2, '0')), now: jit(hourly, .12), prev: jit(hourly, .15) },
-    week: { labels: DAY1, now: [612, 701, 655, 742, 838, 712, 566], prev: [580, 640, 690, 620, 720, 760, 483] },
+    week: { labels: DAY1, now: [612, 701, 655, 742, 838, 712, 566].map(v => Math.round(v * k)), prev: [580, 640, 690, 620, 720, 760, 483].map(v => Math.round(v * k)) },
     month: { labels: m30.map((_, i) => String(i + 1)), now: jit(m30, .15), prev: jit(m30, .15) },
     year: { labels: MON1, now: jit(yr, .06), prev: jit(yr.map(v => v * .9), .06) },
   };
-})();
+};
 const T = p => {
   const s = SERIES[p], rev = sum(s.now), prev = sum(s.prev), b = PER[p].basket;
   return { rev, prev, change: (rev / prev - 1) * 100, sold: Math.round(rev / b), soldPrev: Math.round(prev / (b - .06)), basket: b, basketPrev: b - .06 };
@@ -118,15 +144,13 @@ const T = p => {
 const mRev = (m, p) => T(p).rev * m.w / MW;
 const pSold = (pr, p) => Math.round(T(p).sold * pr.w / PW);
 const PAY = [['Card', .55, C.white], ['Mobile pay', .28, C.acc], ['Coins', .17, C.amber]];
-MACHINES.forEach(m => { m.week = SERIES.week.now.map(v => v * m.w / MW * (.75 + .5 * rnd())); });
 
 const PAYS = [['Card', 55], ['Google Pay', 16], ['Apple Pay', 12], ['Coins', 17]];
 const makeSale = t => {
   const m = pickW(MACHINES.filter(x => !x.off && !x.maint), x => x.w), p = pickW(PRODUCTS, x => x.w);
   return { t, m, p, pay: pickW(PAYS, x => x[1])[0] };
 };
-const SALES = [];
-for (let t = Date.now() - 120e3, i = 0; i < 60; i++, t -= (1 + rnd() * 5) * 60e3) SALES.push(makeSale(t));
+const SALES = [];   // filled by setMachines()
 const payGroup = pay => pay === 'Card' ? 'card' : pay === 'Coins' ? 'coins' : 'mobile';
 
 /* ---------------- state ---------------- */
@@ -134,8 +158,6 @@ const loadPrefs = () => { try { return { offline: true, low: true, daily: false,
 const S = { tab: 'home', period: 'week', sort: 'pop', mview: 'list', mfilter: 'all', payf: 'all', salesN: 10, q: '', busy: {}, resolved: [], prefs: loadPrefs(), pick: {} };
 const remember = (act, ini, label) => { S.recent = [{ act, ini, label }, ...S.recent.filter(r => r.act !== act)].slice(0, 6); };
 S.recent = [];
-remember('machine:VX-01', 'VX-01', M('VX-01').name); remember('report:week', icon('doc', 1.8), 'Week report');
-remember('product:cc', 'CC', P('cc').name); remember('machine:VX-07', 'VX-07', M('VX-07').name);
 const stack = [];   // open bottom sheets (render functions), top = last
 
 /* ---------------- building blocks ---------------- */
@@ -337,12 +359,12 @@ function mapView() {
     const la = sum(c.ms.map(m => m.lat)) / c.ms.length, ln = sum(c.ms.map(m => m.lng)) / c.ms.length;
     const inside = la > b.la0 && la < b.la1 && ln > b.ln0 && ln < b.ln1;
     Object.assign(c, inside ? { x: px(ln), y: py(la) } : { x: W - 34, y: H - 34, away: true });
-    const near = !c.away && clusters.find(k => !k.away && Math.hypot(k.x - c.x, k.y - c.y) < 36);   // pins that would overlap become one
+    const near = c.away ? clusters.find(k => k.away) : clusters.find(k => !k.away && Math.hypot(k.x - c.x, k.y - c.y) < 36);   // pins that would overlap become one
     if (near) { near.cities.push(...c.cities); near.ms.push(...c.ms); near.x = (near.x + c.x) / 2; near.y = (near.y + c.y) / 2; } else clusters.push(c);
   });
   const pins = clusters.map(c => {
     const worst = c.ms.map(status).sort((a, b2) => RANK[b2] - RANK[a])[0], col = ST[worst][1], r = 11 + c.ms.length * 2.5;
-    const left = c.x > W - 90 || clusters.some(k => k !== c && k.x > c.x && k.x - c.x < 90 && Math.abs(k.y - c.y) < 20), label = c.cities.join(' & ') + (c.away ? ' ↘' : '');
+    const left = c.x > W - 90 || clusters.some(k => k !== c && k.x > c.x && k.x - c.x < 90 && Math.abs(k.y - c.y) < 20), label = (c.away && c.cities.length > 1 ? 'Elsewhere' : c.cities.join(' & ')) + (c.away ? ' ↘' : '');
     return `<g data-act="${c.ms.length > 1 ? 'city:' + c.cities.join('|') : 'machine:' + c.ms[0].id}" role="button" tabindex="0" aria-label="${label}, ${c.ms.length} machines" style="cursor:pointer">
       <circle cx="${c.x}" cy="${c.y}" r="${r + 8}" fill="transparent"/>
       <circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-opacity=".6" ${c.away ? 'stroke-dasharray="3 3"' : ''}/>
@@ -471,7 +493,81 @@ function loginPage() {
 }
 function showApp() {
   if (S.recovery) S.auth = 'newpass'; else if (S.auth === 'newpass') S.auth = 'signin';
+  if (inApp() && S.data === 'idle') return loadMachines();
   renderSheet(); renderView();   // both show the sign-in screen and drop open sheets while signed out
+}
+
+/* ---------------- account data (Supabase tables, see supabase/setup.sql) ---------------- */
+const isAdmin = () => S.user?.app_metadata?.role === 'admin';   // only shows the admin page; the database rules do the real checking
+S.data = 'idle';
+async function loadMachines() {
+  S.data = 'loading'; renderSheet(); renderView();
+  const { data, error } = await sb.from('machines').select('id, code, name, city, lat, lng, is_demo').eq('owner_id', S.user.id).order('code');
+  if (!S.user) return;   // signed out while loading
+  if (error) { S.data = 'error'; S.dataErr = error.message; } else { setMachines(data); S.data = 'ready'; }
+  renderView(); renderSheet();
+}
+const simpleHead = () => `<header class="page">${LOGO}<button class="avatar ml-auto" data-act="profile" aria-label="Profile">${initials()}</button></header>`;
+const dataPage = () => `${simpleHead()}<div class="card glass empty">${S.data === 'error'
+  ? `<b>Couldn't load your machines</b>${esc(S.dataErr || '')}<div class="actions"><button class="btn ghost" data-act="reload">Try again</button></div>`
+  : `<span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:8px"></span>Loading your machines`}</div>`;
+const emptyPage = () => `${simpleHead()}<div class="card glass empty"><b>No machines linked to your account yet</b>${isAdmin()
+  ? `Add demo machines to your account on the admin page<div class="actions"><button class="btn primary" data-act="tab:admin">Open admin</button></div>`
+  : 'Your Vlex contact links them to your account'}</div>`;
+
+/* ---------------- admin page: users, their machines, demo machines ---------------- */
+async function loadAdmin() {
+  S.admin = { state: 'loading' };
+  const [u, m] = await Promise.all([
+    sb.from('profiles').select('id, email, full_name, created_at').order('created_at'),
+    sb.from('machines').select('id, owner_id, code, name, city, is_demo').order('code'),
+  ]);
+  const error = u.error || m.error;
+  S.admin = error ? { state: 'error', msg: error.message } : { state: 'ready', users: u.data, machines: m.data };
+  renderView(); renderSheet();
+}
+const who = u => u.full_name || u.email.split('@')[0];
+const inits = s => s.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+const ownedBy = id => S.admin.machines.filter(m => m.owner_id === id);
+function adminPage() {
+  if (!isAdmin()) return `${pageHead('Admin', 'Admins only')}<div class="card glass empty"><b>This page is for admins</b>Ask an admin to give your account access</div>`;
+  if (!S.admin) setTimeout(loadAdmin);
+  const A = S.admin || { state: 'loading' };
+  if (A.state !== 'ready') return `${pageHead('Admin', 'Users and machines')}<div class="card glass empty">${A.state === 'error'
+    ? `<b>Couldn't load users</b>${esc(A.msg)}<div class="actions"><button class="btn ghost" data-act="adminreload">Try again</button></div>`
+    : '<span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:8px"></span>Loading users'}</div>`;
+  const demo = A.machines.filter(m => m.is_demo).length, without = A.users.filter(u => !ownedBy(u.id).length).length;
+  return `${pageHead('Admin', `${A.users.length} users · ${A.machines.length} machines`)}
+  <div class="grid2">${t2('Users', nf(A.users.length))}${t2('Machines', nf(A.machines.length))}${t2('Demo machines', nf(demo))}${t2('Users without machines', nf(without))}</div>
+  <section class="card glass">
+    <div class="head"><h2>Users</h2></div>
+    ${A.users.map(u => { const n = ownedBy(u.id).length;
+      return `<button class="row" data-act="auser:${u.id}"><div class="thumb">${esc(inits(who(u)))}</div>
+        <div><div class="name">${esc(who(u))}</div><div class="facts"><span>${esc(u.email)}</span></div></div>
+        <div class="num">${n}<small>machine${n === 1 ? '' : 's'}</small></div></button>`; }).join('') || '<div class="empty">No users yet</div>'}
+  </section>`;
+}
+function sheetAdminUser(id) {
+  const A = S.admin, u = A?.users?.find(x => x.id === id);
+  if (!u) return sheetHead('User', '') + '<div class="empty">Loading</div>';
+  const ms = ownedBy(id), demo = ms.filter(m => m.is_demo).length, free = PLACES.filter(p => !ms.some(m => m.name === p[0])).length;
+  const joined = new Date(u.created_at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+  return `${sheetHead(esc(who(u)), esc(u.email), `<div class="thumb">${esc(inits(who(u)))}</div>`)}
+  <div class="grid2">${t2('Machines', nf(ms.length))}${t2('Demo machines', nf(demo))}</div>
+  <div class="kv"><span>Joined</span><span>${joined}</span></div>
+  ${u.id === S.user.id ? '<div class="kv"><span>Account</span><span>You</span></div>' : ''}
+  <p class="label">Machines</p>
+  ${ms.length ? ms.map(m => `<div class="kv"><span>${esc(m.code)} · ${esc(m.name)}</span><span>${esc(m.city)}${m.is_demo ? ' · demo' : ''}</span></div>`).join('') : '<div class="empty">No machines linked yet</div>'}
+  <p class="label">Add demo machines</p>
+  <div class="chips" style="margin:0;padding:0;flex-wrap:wrap">${[3, 5, 10, 14].map(n => `<button class="chip" data-act="demoadd:${id}|${n}"${S.busy.demo || n > free ? ' disabled' : ''}>${S.busy.demo === n ? 'Adding…' : `+ ${n}`}</button>`).join('')}</div>
+  <p class="sample" style="text-align:left">Placeholder machines at real locations, with sample sales and stock${free < 14 ? ` · ${free} locations left` : ''}</p>
+  ${demo ? `<div class="actions">${S.busy.demodel ? `<button class="btn ghost" disabled><span class="spin"></span>Removing…</button>` : `<button class="btn ghost" data-act="demodel:${id}">Remove ${demo} demo machine${demo === 1 ? '' : 's'}</button>`}</div>` : ''}`;
+}
+async function afterAdminChange(id, msg, error) {
+  if (error) return toast(error.message);
+  toast(msg);
+  await loadAdmin();
+  if (id === S.user.id) await loadMachines();   // your own dashboard shows them straight away
 }
 const AUTH_ERR = { 'Invalid login credentials': 'Email or password is wrong', 'Email not confirmed': 'Confirm your email first, the link is in your inbox' };
 document.addEventListener('submit', async e => {
@@ -506,11 +602,11 @@ sb?.auth.onAuthStateChange((event, session) => {
   dbg(`event ${event} · ${session ? 'signed in, expires ' + new Date(session.expires_at * 1000).toLocaleTimeString(LOCALE) : 'no session'}`);
   if (event === 'PASSWORD_RECOVERY') S.recovery = true;
   const was = S.user?.id; S.user = session?.user ?? null;
-  if (S.user?.id !== was) S.tab = 'home';
+  if (S.user?.id !== was) { S.tab = 'home'; S.admin = null; S.data = 'idle'; MACHINES.length = 0; }
   setTimeout(showApp);   // outside the callback: Supabase asks not to await its calls in here
 });
 
-const PAGES = { home, machines: machinesPage, sales: salesPage, stock: stockPage, products: productsPage, reports: reportsPage, alerts: alertsPage };
+const PAGES = { admin: adminPage, home, machines: machinesPage, sales: salesPage, stock: stockPage, products: productsPage, reports: reportsPage, alerts: alertsPage };
 
 /* ---------------- sheets ---------------- */
 const sheetHead = (title, sub, lead = '') => `<div class="sheet-head">${lead}<div><h2 id="sheetTitle">${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="x" data-act="close" aria-label="Close">${icon('x')}</button></div>`;
@@ -595,7 +691,7 @@ function sheetProfile() {
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
   <div class="kv"><span>Version</span><span>0.9 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>
-  <div class="actions"><button class="btn ghost" data-act="signout">Sign out</button></div>`;
+  <div class="actions">${isAdmin() ? `<button class="btn ghost" data-act="tab:admin">Admin</button>` : ''}<button class="btn ghost" data-act="signout">Sign out</button></div>`;
 }
 
 function sheetSearch() {
@@ -618,8 +714,9 @@ const inApp = () => !!S.user && !S.recovery;
 function renderView() {
   document.body.classList.toggle('signed-out', !inApp());
   if (!inApp()) { $('#view').innerHTML = loginPage(); return; }   // every way in (back button, re-renders) lands here
-  $('#view').innerHTML = PAGES[S.tab]();
-  $('#scroll').classList.toggle('flush', S.tab === 'home');
+  const needsData = S.tab !== 'admin', ready = S.data === 'ready' && MACHINES.length > 0;
+  $('#view').innerHTML = !needsData ? PAGES[S.tab]() : S.data !== 'ready' ? dataPage() : !MACHINES.length ? emptyPage() : PAGES[S.tab]();
+  $('#scroll').classList.toggle('flush', S.tab === 'home' && ready);
   const cur = S.tab === 'machines' && S.mview === 'map' ? 'map' : 'tab:' + S.tab;
   document.querySelectorAll('#tabbar button').forEach(b => { const on = b.dataset.act === cur; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   $('#tabbar [data-act="tab:alerts"]').classList.toggle('dot', alerts().length > 0);
@@ -702,6 +799,25 @@ const ACT = {
   pref: k => { S.prefs[k] = !S.prefs[k]; try { localStorage.setItem('vlex-prefs', JSON.stringify(S.prefs)); } catch {} renderSheet(); toast(S.prefs[k] ? 'Notification on' : 'Notification off'); },
   copy: () => copyText(reportText().map(([k, v]) => `${k}: ${v}`).join('\n')),
   close: () => closeSheet(),
+  reload: () => loadMachines(),
+  adminreload: () => { S.admin = null; renderView(); },
+  auser: id => openSheet(() => sheetAdminUser(id)),
+  demoadd: async v => {
+    const [id, n] = v.split('|'), have = ownedBy(id);
+    let next = Math.max(0, ...have.map(m => parseInt(m.code.replace(/\D/g, ''), 10) || 0));
+    const pool = PLACES.filter(p => !have.some(m => m.name === p[0])).sort(() => Math.random() - .5).slice(0, +n);
+    const rows = pool.map(([name, city, lat, lng]) => ({ owner_id: id, code: 'VX-' + String(++next).padStart(2, '0'), name, city, lat, lng, is_demo: true }));
+    S.busy.demo = +n; renderSheet();
+    const { error } = await sb.from('machines').insert(rows);
+    delete S.busy.demo;
+    await afterAdminChange(id, `${rows.length} demo machines added`, error);
+  },
+  demodel: async id => {
+    S.busy.demodel = true; renderSheet();
+    const { error } = await sb.from('machines').delete().eq('owner_id', id).eq('is_demo', true);
+    delete S.busy.demodel;
+    await afterAdminChange(id, 'Demo machines removed', error);
+  },
   auth: mode => { S.auth = mode; showApp(); $('#auth input')?.focus(); },
   dbgcopy: () => copyText(dbgRead().join('\n')),
   signout: async () => { dbg('sign out tapped'); await sb?.auth.signOut(); toast('Signed out'); },
@@ -719,6 +835,7 @@ document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.tar
 
 // "Live": a new sample sale every 20 s
 setInterval(() => {
+  if (!MACHINES.some(x => !x.off && !x.maint)) return;
   SALES.unshift(makeSale(Date.now()));
   if ($('#txlist') && S.payf === 'all') $('#txlist').innerHTML = SALES.slice(0, S.salesN).map(saleRow).join('');
 }, 20000);
