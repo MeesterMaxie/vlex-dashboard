@@ -59,19 +59,6 @@ const P = id => PRODUCTS.find(p => p.id === id);
 
 // Machines come from Supabase: each account sees the ones linked to it. Their sales, stock and status are still
 // generated sample data, seeded by the machine's id so a machine looks the same on every launch.
-// PLACES: real-sounding locations for demo machines added on the admin page. [name, city, lat, lng]
-const PLACES = [
-  ['Utrecht Centraal', 'Utrecht', 52.0894, 5.1100], ['Jaarbeurs Hall 3', 'Utrecht', 52.0861, 5.1040], ['Hoog Catharijne', 'Utrecht', 52.0900, 5.1110],
-  ['Utrecht Science Park', 'Utrecht', 52.0860, 5.1740], ['Amsterdam Sloterdijk', 'Amsterdam', 52.3890, 4.8380], ['Basic-Fit A’dam Zuid', 'Amsterdam', 52.3390, 4.8730],
-  ['Amsterdam Centraal', 'Amsterdam', 52.3791, 4.9003], ['Rotterdam Centraal', 'Rotterdam', 51.9244, 4.4690], ['Markthal Rotterdam', 'Rotterdam', 51.9200, 4.4870],
-  ['Erasmus Hall B', 'Rotterdam', 51.9170, 4.5260], ['Rotterdam Ahoy', 'Rotterdam', 51.8840, 4.4880], ['TU Delft Library', 'Delft', 52.0026, 4.3750],
-  ['Delft Station', 'Delft', 52.0067, 4.3566], ['Office Park Hoofddorp', 'Hoofddorp', 52.3030, 4.6900], ['Den Haag HS', 'Den Haag', 52.0700, 4.3240],
-  ['Den Haag Centraal', 'Den Haag', 52.0809, 4.3249], ['Schiphol Plaza', 'Schiphol', 52.3090, 4.7620], ['Leiden Hospital', 'Leiden', 52.1660, 4.4780],
-  ['Haarlem Station', 'Haarlem', 52.3880, 4.6380], ['Eindhoven Strijp-S', 'Eindhoven', 51.4490, 5.4570], ['Eindhoven Centraal', 'Eindhoven', 51.4433, 5.4810],
-  ['Groningen Hoofdstation', 'Groningen', 53.2105, 6.5641], ['Arnhem Centraal', 'Arnhem', 51.9850, 5.8987], ['Nijmegen Radboud', 'Nijmegen', 51.8225, 5.8650],
-  ['Zwolle Station', 'Zwolle', 52.5050, 6.0906], ['Breda Station', 'Breda', 51.5953, 4.7800], ['Amersfoort Centraal', 'Amersfoort', 52.1534, 5.3735],
-  ['Maastricht UMC+', 'Maastricht', 50.8335, 5.7090],
-];
 const MACHINES = [];   // the signed-in account's machines, filled by setMachines()
 const M = id => MACHINES.find(m => m.id === id);
 let MW = 1;
@@ -498,7 +485,6 @@ function showApp() {
 }
 
 /* ---------------- account data (Supabase tables, see supabase/setup.sql) ---------------- */
-const isAdmin = () => S.user?.app_metadata?.role === 'admin';   // only shows the admin page; the database rules do the real checking
 S.data = 'idle';
 async function loadMachines() {
   S.data = 'loading'; renderSheet(); renderView();
@@ -511,64 +497,7 @@ const simpleHead = () => `<header class="page">${LOGO}<button class="avatar ml-a
 const dataPage = () => `${simpleHead()}<div class="card glass empty">${S.data === 'error'
   ? `<b>Couldn't load your machines</b>${esc(S.dataErr || '')}<div class="actions"><button class="btn ghost" data-act="reload">Try again</button></div>`
   : `<span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:8px"></span>Loading your machines`}</div>`;
-const emptyPage = () => `${simpleHead()}<div class="card glass empty"><b>No machines linked to your account yet</b>${isAdmin()
-  ? `Add demo machines to your account on the admin page<div class="actions"><button class="btn primary" data-act="tab:admin">Open admin</button></div>`
-  : 'Your Vlex contact links them to your account'}</div>`;
-
-/* ---------------- admin page: users, their machines, demo machines ---------------- */
-async function loadAdmin() {
-  S.admin = { state: 'loading' };
-  const [u, m] = await Promise.all([
-    sb.from('profiles').select('id, email, full_name, created_at').order('created_at'),
-    sb.from('machines').select('id, owner_id, code, name, city, is_demo').order('code'),
-  ]);
-  const error = u.error || m.error;
-  S.admin = error ? { state: 'error', msg: error.message } : { state: 'ready', users: u.data, machines: m.data };
-  renderView(); renderSheet();
-}
-const who = u => u.full_name || u.email.split('@')[0];
-const inits = s => s.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
-const ownedBy = id => S.admin.machines.filter(m => m.owner_id === id);
-function adminPage() {
-  if (!isAdmin()) return `${pageHead('Admin', 'Admins only')}<div class="card glass empty"><b>This page is for admins</b>Ask an admin to give your account access</div>`;
-  if (!S.admin) setTimeout(loadAdmin);
-  const A = S.admin || { state: 'loading' };
-  if (A.state !== 'ready') return `${pageHead('Admin', 'Users and machines')}<div class="card glass empty">${A.state === 'error'
-    ? `<b>Couldn't load users</b>${esc(A.msg)}<div class="actions"><button class="btn ghost" data-act="adminreload">Try again</button></div>`
-    : '<span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:8px"></span>Loading users'}</div>`;
-  const demo = A.machines.filter(m => m.is_demo).length, without = A.users.filter(u => !ownedBy(u.id).length).length;
-  return `${pageHead('Admin', `${A.users.length} users · ${A.machines.length} machines`)}
-  <div class="grid2">${t2('Users', nf(A.users.length))}${t2('Machines', nf(A.machines.length))}${t2('Demo machines', nf(demo))}${t2('Users without machines', nf(without))}</div>
-  <section class="card glass">
-    <div class="head"><h2>Users</h2></div>
-    ${A.users.map(u => { const n = ownedBy(u.id).length;
-      return `<button class="row" data-act="auser:${u.id}"><div class="thumb">${esc(inits(who(u)))}</div>
-        <div><div class="name">${esc(who(u))}</div><div class="facts"><span>${esc(u.email)}</span></div></div>
-        <div class="num">${n}<small>machine${n === 1 ? '' : 's'}</small></div></button>`; }).join('') || '<div class="empty">No users yet</div>'}
-  </section>`;
-}
-function sheetAdminUser(id) {
-  const A = S.admin, u = A?.users?.find(x => x.id === id);
-  if (!u) return sheetHead('User', '') + '<div class="empty">Loading</div>';
-  const ms = ownedBy(id), demo = ms.filter(m => m.is_demo).length, free = PLACES.filter(p => !ms.some(m => m.name === p[0])).length;
-  const joined = new Date(u.created_at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
-  return `${sheetHead(esc(who(u)), esc(u.email), `<div class="thumb">${esc(inits(who(u)))}</div>`)}
-  <div class="grid2">${t2('Machines', nf(ms.length))}${t2('Demo machines', nf(demo))}</div>
-  <div class="kv"><span>Joined</span><span>${joined}</span></div>
-  ${u.id === S.user.id ? '<div class="kv"><span>Account</span><span>You</span></div>' : ''}
-  <p class="label">Machines</p>
-  ${ms.length ? ms.map(m => `<div class="kv"><span>${esc(m.code)} · ${esc(m.name)}</span><span>${esc(m.city)}${m.is_demo ? ' · demo' : ''}</span></div>`).join('') : '<div class="empty">No machines linked yet</div>'}
-  <p class="label">Add demo machines</p>
-  <div class="chips" style="margin:0;padding:0;flex-wrap:wrap">${[3, 5, 10, 14].map(n => `<button class="chip" data-act="demoadd:${id}|${n}"${S.busy.demo || n > free ? ' disabled' : ''}>${S.busy.demo === n ? 'Adding…' : `+ ${n}`}</button>`).join('')}</div>
-  <p class="sample" style="text-align:left">Placeholder machines at real locations, with sample sales and stock${free < 14 ? ` · ${free} locations left` : ''}</p>
-  ${demo ? `<div class="actions">${S.busy.demodel ? `<button class="btn ghost" disabled><span class="spin"></span>Removing…</button>` : `<button class="btn ghost" data-act="demodel:${id}">Remove ${demo} demo machine${demo === 1 ? '' : 's'}</button>`}</div>` : ''}`;
-}
-async function afterAdminChange(id, msg, error) {
-  if (error) return toast(error.message);
-  toast(msg);
-  await loadAdmin();
-  if (id === S.user.id) await loadMachines();   // your own dashboard shows them straight away
-}
+const emptyPage = () => `${simpleHead()}<div class="card glass empty"><b>No machines linked to your account yet</b>Your Vlex contact links them to your account</div>`;
 const AUTH_ERR = { 'Invalid login credentials': 'Email or password is wrong', 'Email not confirmed': 'Confirm your email first, the link is in your inbox' };
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'auth' || !sb) return;
@@ -602,11 +531,11 @@ sb?.auth.onAuthStateChange((event, session) => {
   dbg(`event ${event} · ${session ? 'signed in, expires ' + new Date(session.expires_at * 1000).toLocaleTimeString(LOCALE) : 'no session'}`);
   if (event === 'PASSWORD_RECOVERY') S.recovery = true;
   const was = S.user?.id; S.user = session?.user ?? null;
-  if (S.user?.id !== was) { S.tab = 'home'; S.admin = null; S.data = 'idle'; MACHINES.length = 0; }
+  if (S.user?.id !== was) { S.tab = 'home'; S.data = 'idle'; MACHINES.length = 0; }
   setTimeout(showApp);   // outside the callback: Supabase asks not to await its calls in here
 });
 
-const PAGES = { admin: adminPage, home, machines: machinesPage, sales: salesPage, stock: stockPage, products: productsPage, reports: reportsPage, alerts: alertsPage };
+const PAGES = { home, machines: machinesPage, sales: salesPage, stock: stockPage, products: productsPage, reports: reportsPage, alerts: alertsPage };
 
 /* ---------------- sheets ---------------- */
 const sheetHead = (title, sub, lead = '') => `<div class="sheet-head">${lead}<div><h2 id="sheetTitle">${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="x" data-act="close" aria-label="Close">${icon('x')}</button></div>`;
@@ -691,7 +620,7 @@ function sheetProfile() {
   ${pref('offline', 'Machine goes offline', 'Right away')}${pref('low', 'Stock running low', 'When a machine drops below 35%')}${pref('daily', 'Daily summary', 'Every evening at 21:00')}
   <p class="label">About</p>
   <div class="kv"><span>Version</span><span>0.9 test</span></div><div class="kv"><span>Data</span><span>Sample data, not live</span></div><div class="kv"><span>Machines</span><span>${MACHINES.length}</span></div>
-  <div class="actions">${isAdmin() ? `<button class="btn ghost" data-act="tab:admin">Admin</button>` : ''}<button class="btn ghost" data-act="signout">Sign out</button></div>`;
+  <div class="actions"><button class="btn ghost" data-act="signout">Sign out</button></div>`;
 }
 
 function sheetSearch() {
@@ -714,8 +643,8 @@ const inApp = () => !!S.user && !S.recovery;
 function renderView() {
   document.body.classList.toggle('signed-out', !inApp());
   if (!inApp()) { $('#view').innerHTML = loginPage(); return; }   // every way in (back button, re-renders) lands here
-  const needsData = S.tab !== 'admin', ready = S.data === 'ready' && MACHINES.length > 0;
-  $('#view').innerHTML = !needsData ? PAGES[S.tab]() : S.data !== 'ready' ? dataPage() : !MACHINES.length ? emptyPage() : PAGES[S.tab]();
+  const ready = S.data === 'ready' && MACHINES.length > 0;
+  $('#view').innerHTML = S.data !== 'ready' ? dataPage() : !MACHINES.length ? emptyPage() : PAGES[S.tab]();
   $('#scroll').classList.toggle('flush', S.tab === 'home' && ready);
   const cur = S.tab === 'machines' && S.mview === 'map' ? 'map' : 'tab:' + S.tab;
   document.querySelectorAll('#tabbar button').forEach(b => { const on = b.dataset.act === cur; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
@@ -800,24 +729,6 @@ const ACT = {
   copy: () => copyText(reportText().map(([k, v]) => `${k}: ${v}`).join('\n')),
   close: () => closeSheet(),
   reload: () => loadMachines(),
-  adminreload: () => { S.admin = null; renderView(); },
-  auser: id => openSheet(() => sheetAdminUser(id)),
-  demoadd: async v => {
-    const [id, n] = v.split('|'), have = ownedBy(id);
-    let next = Math.max(0, ...have.map(m => parseInt(m.code.replace(/\D/g, ''), 10) || 0));
-    const pool = PLACES.filter(p => !have.some(m => m.name === p[0])).sort(() => Math.random() - .5).slice(0, +n);
-    const rows = pool.map(([name, city, lat, lng]) => ({ owner_id: id, code: 'VX-' + String(++next).padStart(2, '0'), name, city, lat, lng, is_demo: true }));
-    S.busy.demo = +n; renderSheet();
-    const { error } = await sb.from('machines').insert(rows);
-    delete S.busy.demo;
-    await afterAdminChange(id, `${rows.length} demo machines added`, error);
-  },
-  demodel: async id => {
-    S.busy.demodel = true; renderSheet();
-    const { error } = await sb.from('machines').delete().eq('owner_id', id).eq('is_demo', true);
-    delete S.busy.demodel;
-    await afterAdminChange(id, 'Demo machines removed', error);
-  },
   auth: mode => { S.auth = mode; showApp(); $('#auth input')?.focus(); },
   dbgcopy: () => copyText(dbgRead().join('\n')),
   signout: async () => { dbg('sign out tapped'); await sb?.auth.signOut(); toast('Signed out'); },

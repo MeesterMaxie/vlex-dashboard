@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" style="color-scheme: dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Vlex Admin</title>
+<style>
+  @font-face { font-family: Manrope; src: url(../fonts/Manrope.ttf) format("truetype"); font-weight: 200 800; font-display: swap; }
+  :root {
+    --bg: #0b1018; --surface: #141b26; --raised: #1c2430; --edge: rgb(255 255 255 / .10);
+    --text: #fff; --muted: rgb(255 255 255 / .62); --faint: rgb(255 255 255 / .42);
+    --acc: #ffee00; --on-acc: #111; --red: #f0786a;
+    --r: 16px; --r-in: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 Manrope, system-ui, sans-serif; min-height: 100dvh; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  button[disabled] { opacity: .45; cursor: default; }
+  [hidden] { display: none !important; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .mark { width: 28px; height: 28px; flex: none; }
+  .btn { height: 40px; border-radius: var(--r-in); padding: 0 14px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn.primary { background: var(--acc); color: var(--on-acc); }
+  .btn.ghost { background: var(--raised); border: 1px solid var(--edge); }
+  .btn.ghost:hover:not([disabled]) { background: #242d3a; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+
+  /* sign in */
+  .signin { max-width: 360px; margin: 0 auto; padding: 96px 24px; }
+  .signin h1 { font-size: 24px; font-weight: 500; margin-top: 24px; }
+  .signin p { color: var(--muted); margin-top: 4px; }
+  .field { display: block; margin-top: 16px; }
+  .field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .field input { width: 100%; height: 44px; border-radius: var(--r-in); background: var(--surface); border: 1px solid var(--edge); color: var(--text); font: inherit; padding: 0 12px; }
+  .field input:focus { border-color: var(--acc); outline: none; }
+  .signin .btn { width: 100%; margin-top: 24px; }
+  .msg { margin-top: 16px; color: var(--red); font-size: 13px; min-height: 19px; }
+
+  /* dashboard */
+  .top { display: flex; align-items: center; gap: 12px; padding: 16px 32px; border-bottom: 1px solid var(--edge); }
+  .top b { font-weight: 500; font-size: 16px; }
+  .top .me { margin-left: auto; color: var(--muted); font-size: 13px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 32px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .stat { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--r); padding: 16px 20px; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .stat b { display: block; font-size: 28px; font-weight: 500; margin-top: 4px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 16px; margin-top: 16px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--r); padding: 20px; }
+  .panel h2 { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 400; color: var(--faint); font-size: 12px; padding: 0 8px 8px; }
+  td { padding: 10px 8px; border-top: 1px solid var(--edge); }
+  th.r, td.r { text-align: right; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: rgb(255 255 255 / .03); }
+  tbody tr.sel td { background: rgb(255 255 255 / .06); }
+  td .email { color: var(--muted); font-size: 12px; }
+  .detail .sub { color: var(--muted); margin: -8px 0 16px; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--edge); }
+  .kv span:last-child { color: var(--muted); text-align: right; }
+  .label { color: var(--faint); font-size: 12px; margin: 20px 0 8px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips .btn { height: 36px; }
+  .note { color: var(--faint); font-size: 12px; margin-top: 8px; }
+  .empty { color: var(--muted); padding: 16px 0; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--raised); border: 1px solid var(--edge); border-radius: var(--r-in); padding: 10px 16px; }
+  @media (max-width: 860px) {
+    .top, main { padding-left: 16px; padding-right: 16px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .cols { grid-template-columns: 1fr; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+// Vlex admin: a separate page from the app. Only accounts with app_metadata.role = 'admin' get past sign-in;
+// the database rules (supabase/setup.sql) are what actually stop anyone else from reading users or changing machines.
+const LOGO = `<svg class="mark" viewBox="338 0 512 384" aria-label="Vlex"><path fill="#fff" d="M514.114,252.59L421.593,283.97L508.708,238.77L562.644,210.784L585.389,268.799L710.102,101.214L551.898,183.301L497.947,211.287L338.03,294.267L491.059,193.695L542.681,159.784L785.045,0.512L849.952,0.512L815.846,46.348L607.765,325.941L565.238,383.079L542.846,325.941L514.114,252.59Z"/><path fill="#fff" d="M415.404,0.512L480.313,0.512L524.716,113.9L598.359,88.384L519.184,140.406L519.187,140.39L480.222,166.003L415.404,0.512Z"/></svg>`;
+const PLACES = [
+  ['Utrecht Centraal', 'Utrecht', 52.0894, 5.1100], ['Jaarbeurs Hall 3', 'Utrecht', 52.0861, 5.1040], ['Hoog Catharijne', 'Utrecht', 52.0900, 5.1110],
+  ['Utrecht Science Park', 'Utrecht', 52.0860, 5.1740], ['Amsterdam Sloterdijk', 'Amsterdam', 52.3890, 4.8380], ['Basic-Fit A’dam Zuid', 'Amsterdam', 52.3390, 4.8730],
+  ['Amsterdam Centraal', 'Amsterdam', 52.3791, 4.9003], ['Rotterdam Centraal', 'Rotterdam', 51.9244, 4.4690], ['Markthal Rotterdam', 'Rotterdam', 51.9200, 4.4870],
+  ['Erasmus Hall B', 'Rotterdam', 51.9170, 4.5260], ['Rotterdam Ahoy', 'Rotterdam', 51.8840, 4.4880], ['TU Delft Library', 'Delft', 52.0026, 4.3750],
+  ['Delft Station', 'Delft', 52.0067, 4.3566], ['Office Park Hoofddorp', 'Hoofddorp', 52.3030, 4.6900], ['Den Haag HS', 'Den Haag', 52.0700, 4.3240],
+  ['Den Haag Centraal', 'Den Haag', 52.0809, 4.3249], ['Schiphol Plaza', 'Schiphol', 52.3090, 4.7620], ['Leiden Hospital', 'Leiden', 52.1660, 4.4780],
+  ['Haarlem Station', 'Haarlem', 52.3880, 4.6380], ['Eindhoven Strijp-S', 'Eindhoven', 51.4490, 5.4570], ['Eindhoven Centraal', 'Eindhoven', 51.4433, 5.4810],
+  ['Groningen Hoofdstation', 'Groningen', 53.2105, 6.5641], ['Arnhem Centraal', 'Arnhem', 51.9850, 5.8987], ['Nijmegen Radboud', 'Nijmegen', 51.8225, 5.8650],
+  ['Zwolle Station', 'Zwolle', 52.5050, 6.0906], ['Breda Station', 'Breda', 51.5953, 4.7800], ['Amersfoort Centraal', 'Amersfoort', 52.1534, 5.3735],
+  ['Maastricht UMC+', 'Maastricht', 50.8335, 5.7090],
+];   // [name, city, lat, lng] for demo machines
+
+const CFG = window.VLEX_CONFIG || {};
+const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storageKey: 'vlex-admin-auth' } });   // own session, apart from the app's
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isAdmin = u => u?.app_metadata?.role === 'admin';
+const who = u => u.full_name || u.email.split('@')[0];
+const day = d => new Date(d).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' });
+const S = { boot: true, user: null, users: [], machines: [], sel: null, busy: null, state: 'loading', err: '', msg: '' };
+const ownedBy = id => S.machines.filter(m => m.owner_id === id);
+
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+
+function signinView() {
+  return `<form class="signin" id="signin">${LOGO}<h1>Vlex admin</h1><p>Sign in with an admin account</p>
+    <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+    <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary" ${S.busy === 'signin' ? 'disabled' : ''}>${S.busy === 'signin' ? '<span class="spin"></span>Signing in' : 'Sign in'}</button>
+    <div class="msg" role="alert">${esc(S.msg)}</div></form>`;
+}
+
+function detail() {
+  const u = S.users.find(x => x.id === S.sel);
+  if (!u) return `<div class="panel detail"><h2>User</h2><div class="empty">Pick a user to see their machines</div></div>`;
+  const ms = ownedBy(u.id), demo = ms.filter(m => m.is_demo).length, free = PLACES.filter(p => !ms.some(m => m.name === p[0])).length;
+  return `<div class="panel detail"><h2>${esc(who(u))}</h2><div class="sub">${esc(u.email)}${u.id === S.user.id ? ' · you' : ''}</div>
+    <div class="kv"><span>Joined</span><span>${day(u.created_at)}</span></div>
+    <div class="kv"><span>Machines</span><span class="num">${ms.length}${demo ? ` · ${demo} demo` : ''}</span></div>
+    <p class="label">Machines</p>
+    ${ms.length ? ms.map(m => `<div class="kv"><span>${esc(m.code)} · ${esc(m.name)}</span><span>${esc(m.city)}${m.is_demo ? ' · demo' : ''}</span></div>`).join('') : '<div class="empty">No machines linked yet</div>'}
+    <p class="label">Add demo machines</p>
+    <div class="chips">${[3, 5, 10, 14].map(n => `<button class="btn ghost" data-add="${n}" ${S.busy || n > free ? 'disabled' : ''}>${S.busy === 'add' + n ? '<span class="spin"></span>' : '+ '}${n}</button>`).join('')}</div>
+    <p class="note">Placeholder machines at real locations. The app shows sample sales and stock for them${free < 14 ? ` · ${free} locations left` : ''}</p>
+    ${demo ? `<p class="label">Remove</p><button class="btn ghost" data-del ${S.busy ? 'disabled' : ''}>${S.busy === 'del' ? '<span class="spin"></span>Removing' : `Remove ${demo} demo machine${demo === 1 ? '' : 's'}`}</button>` : ''}
+  </div>`;
+}
+
+function dashView() {
+  const top = `<div class="top">${LOGO}<b>Vlex admin</b><span class="me">${esc(S.user.email)}</span><button class="btn ghost" id="signout">Sign out</button></div>`;
+  if (S.state !== 'ready') return top + `<main><div class="panel">${S.state === 'error'
+    ? `<h2>Couldn't load users</h2><p class="muted">${esc(S.err)}</p><p style="margin-top:16px"><button class="btn ghost" id="retry">Try again</button></p>`
+    : '<span class="spin"></span> <span class="muted">Loading users</span>'}</div></main>`;
+  const demo = S.machines.filter(m => m.is_demo).length, without = S.users.filter(u => !ownedBy(u.id).length).length;
+  const stat = (l, v) => `<div class="stat"><span>${l}</span><b class="num">${v}</b></div>`;
+  return top + `<main>
+    <div class="stats">${stat('Users', S.users.length)}${stat('Machines', S.machines.length)}${stat('Demo machines', demo)}${stat('Users without machines', without)}</div>
+    <div class="cols">
+      <div class="panel"><h2>Users</h2>${S.users.length ? `<table><thead><tr><th>User</th><th class="hide-sm">Joined</th><th class="r">Machines</th><th class="r">Demo</th></tr></thead><tbody>
+        ${S.users.map(u => { const ms = ownedBy(u.id); return `<tr data-user="${u.id}" class="${u.id === S.sel ? 'sel' : ''}" tabindex="0">
+          <td>${esc(who(u))}<div class="email">${esc(u.email)}</div></td><td class="hide-sm muted">${day(u.created_at)}</td>
+          <td class="r num">${ms.length}</td><td class="r num muted">${ms.filter(m => m.is_demo).length}</td></tr>`; }).join('')}
+        </tbody></table>` : '<div class="empty">No users yet</div>'}</div>
+      ${detail()}
+    </div></main>`;
+}
+
+function render() {
+  $('#root').innerHTML = S.boot ? '' : !S.user ? signinView() : dashView();
+  if (S.sel && window.innerWidth <= 860 && S.scrollTo) { $('.detail')?.scrollIntoView({ block: 'start' }); S.scrollTo = false; }
+}
+
+async function load() {
+  const [u, m] = await Promise.all([
+    sb.from('profiles').select('id, email, full_name, created_at').order('created_at'),
+    sb.from('machines').select('id, owner_id, code, name, city, is_demo').order('code'),
+  ]);
+  const error = u.error || m.error;
+  if (error) Object.assign(S, { state: 'error', err: error.message });
+  else Object.assign(S, { state: 'ready', users: u.data, machines: m.data });
+  render();
+}
+
+async function setUser(user) {
+  if (user && !isAdmin(user)) {   // signed in fine, but not an admin: drop the session straight away
+    await sb.auth.signOut();
+    Object.assign(S, { boot: false, user: null, msg: "This account doesn't have admin access" });
+    return render();
+  }
+  if (!S.boot && user?.id === S.user?.id) return;
+  S.boot = false;
+  Object.assign(S, { user, sel: null, state: 'loading' });
+  render();
+  if (user) load();
+}
+
+async function addDemo(n) {
+  const id = S.sel, have = ownedBy(id);
+  let next = Math.max(0, ...have.map(m => parseInt(m.code.replace(/\D/g, ''), 10) || 0));
+  const rows = PLACES.filter(p => !have.some(m => m.name === p[0])).sort(() => Math.random() - .5).slice(0, n)
+    .map(([name, city, lat, lng]) => ({ owner_id: id, code: 'VX-' + String(++next).padStart(2, '0'), name, city, lat, lng, is_demo: true }));
+  S.busy = 'add' + n; render();
+  const { error } = await sb.from('machines').insert(rows);
+  S.busy = null;
+  toast(error ? error.message : `${rows.length} demo machines added`);
+  await load();
+}
+
+async function delDemo() {
+  S.busy = 'del'; render();
+  const { error } = await sb.from('machines').delete().eq('owner_id', S.sel).eq('is_demo', true);
+  S.busy = null;
+  toast(error ? error.message : 'Demo machines removed');
+  await load();
+}
+
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'signin') return;
+  e.preventDefault();
+  const f = new FormData(e.target);
+  S.busy = 'signin'; S.msg = ''; render();
+  const { error } = await sb.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: f.get('password') });
+  S.busy = null;
+  if (error) S.msg = error.message === 'Invalid login credentials' ? 'Wrong email or password' : error.message;
+  render();   // on success the SIGNED_IN event takes over
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, tr[data-user]');
+  if (!t) return;
+  if (t.id === 'signout') sb.auth.signOut();
+  else if (t.id === 'retry') { S.state = 'loading'; render(); load(); }
+  else if (t.dataset.user) { S.sel = t.dataset.user; S.scrollTo = true; render(); }
+  else if (t.dataset.add) addDemo(+t.dataset.add);
+  else if ('del' in t.dataset) delDemo();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset?.user) e.target.click(); });
+
+sb.auth.onAuthStateChange((ev, session) => {
+  if (ev === 'SIGNED_OUT') { Object.assign(S, { user: null, users: [], machines: [], sel: null }); return render(); }
+  if (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN') setTimeout(() => setUser(session?.user || null));   // outside the auth lock
+});
+render();
+</script>
+</body>
+</html>
