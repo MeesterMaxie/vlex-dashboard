@@ -426,15 +426,18 @@ const initials = () => userName().split(/[\s._-]+/).filter(Boolean).slice(0, 2).
 
 /* ---------------- sign in (Supabase Auth) ---------------- */
 const CFG = window.VLEX_CONFIG || {};
-// Remember me: Supabase saves the session through authStore. Ticked -> localStorage (survives closing the app/browser);
-// unticked -> sessionStorage (gone when it closes). The choice itself is kept so the box shows it next time.
+// Remember me: Supabase saves the session through authStore.
+// Ticked -> kept: in the Android app by the app itself (saved to disk at once; WebView storage is written lazily and a
+// swipe-away can lose it), in a browser in localStorage. Unticked -> sessionStorage, gone when the app/browser closes.
+// An unticked choice lasts only for that session, so the box starts ticked after every relaunch.
 const REMEMBER = 'vlex-remember';
-const remembered = () => { try { return localStorage.getItem(REMEMBER) !== '0'; } catch { return true; } };
-const store = () => remembered() ? localStorage : sessionStorage;
+const remembered = () => { try { return sessionStorage.getItem(REMEMBER) !== '0'; } catch { return true; } };
+const app = window.VlexApp?.getItem ? { getItem: k => window.VlexApp.getItem(k), setItem: (k, v) => window.VlexApp.setItem(k, v), removeItem: k => window.VlexApp.removeItem(k) } : null;
+const store = () => remembered() ? app || localStorage : sessionStorage;
 const authStore = {
   getItem: k => { try { return store().getItem(k); } catch { return null; } },
   setItem: (k, v) => { try { store().setItem(k, v); } catch {} },   // token refreshes land in the same place as the sign-in
-  removeItem: k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} },
+  removeItem: k => { for (const s of [app, localStorage, sessionStorage]) try { s?.removeItem(k); } catch {} },
 };
 const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase
   ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storage: authStore, persistSession: true } }) : null;
@@ -474,7 +477,7 @@ document.addEventListener('submit', async e => {
   let error;
   try {
     if (S.auth === 'signin') {
-      try { localStorage.setItem(REMEMBER, f.elements.remember.checked ? '1' : '0'); } catch {}   // before signing in, so the session is saved in the right place
+      try { f.elements.remember.checked ? sessionStorage.removeItem(REMEMBER) : sessionStorage.setItem(REMEMBER, '0'); } catch {}   // before signing in, so the session is saved in the right place
       ({ error } = await sb.auth.signInWithPassword({ email, password }));
     }
     else if (S.auth === 'reset') {
