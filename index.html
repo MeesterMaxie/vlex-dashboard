@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#777c7f" media="(max-width: 500px)">   <!-- phone: top of the background photo -->
 <meta name="theme-color" content="#0b1018" media="(min-width: 501px)">   <!-- desktop preview: page background -->
 <title>Vlex Dashboard</title>
-<link rel="preload" href="img/bg.jpg" as="image">   <!-- shown behind the launch logo straight away -->
+<link rel="preload" href="img/bg.jpg" as="image">
 <link rel="preload" href="fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
 <style>
   @font-face { font-family: Manrope; src: url(fonts/Manrope.ttf) format("truetype"); font-weight: 200 800; font-display: swap; }   /* bundled: phones don't ship Manrope (SIL Open Font License) */
@@ -38,7 +38,7 @@
   .phone { width: 390px; height: min(844px, calc(100dvh - 40px)); border-radius: 54px; padding: 10px; background: #020306; box-shadow: 0 0 0 1px var(--edge), 0 40px 80px rgb(0 0 0 / .55); }
   .screen { position: relative; height: 100%; border-radius: 44px; background: var(--screen); overflow: hidden; display: flex; flex-direction: column; isolation: isolate; }
   .screen::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-  .screen::before, .intro {   /* the launch intro sits on the same photo, so it hands over to the dashboard without a change */
+  .screen::before {
     background: linear-gradient(rgb(8 12 20 / .40), rgb(8 12 20 / .20) 45%, rgb(8 12 20 / .36)), url(img/bg.jpg) no-repeat, #1d2b40;   /* photo from 02. Design Concept/Dashboard Background.png; overlay keeps text readable */
     background-size: 100% 100%, cover; background-position: 0 0, 50% 40%; }   /* static, machines in view */
   .scroll { flex: 1; overflow-y: auto; padding: 16px 16px 112px; scrollbar-width: none; overscroll-behavior: contain; }
@@ -309,26 +309,13 @@
   .tabbar button.dot::after { content: ""; position: absolute; top: 8px; left: calc(50% + 6px); width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
 
 
-  /* launch intro (05. Loading Animation): the logo video plays on the dashboard photo, then the page pulls back into view */
-  .intro { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; }   /* photo: shared rule with .screen::before */
-  .intro::before { content: ""; position: absolute; inset: 0; background: #0d1115; animation: intro-in .35s ease-out forwards; }   /* starts as the Android launch colour, so the photo fades in instead of popping */
-  @keyframes intro-in { to { opacity: 0; } }
-  .intro video { position: relative; translate: 0 -13dvh; width: 55.56%; height: auto; aspect-ratio: 2 / 1; }   /* the video is the middle 1200 px of the 2160 px-wide render: keeps the render's logo size; raised into the empty wall above the photo's machines */
-  .intro.out { animation: intro-out .5s cubic-bezier(.2, .8, .2, 1) forwards; pointer-events: none; }
-  .intro.out video { visibility: hidden; }
-  @keyframes intro-out { from { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); } to { opacity: 0; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); } }   /* blur on the cover, not the page: keeps the tiles' glass intact */
-  #view.zoom-in { animation: intro-zoom 1.1s cubic-bezier(.16, 1, .3, 1) both; }
-  @keyframes intro-zoom { from { transform: scale(3); } }   /* 3, not more: bigger glass layers run phone GPUs out of memory */
-  .scroll.locked { overflow: hidden; }   /* no scrolling until the intro has finished */
-
   @media (prefers-reduced-motion: reduce) { *, .sheet { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <div class="phone">
   <div class="screen">
-    <div class="intro" id="intro" aria-hidden="true"><video src="img/logo.webm" muted playsinline autoplay preload="auto"></video></div>
-    <main class="scroll locked" id="scroll"><div id="view"></div></main>
+    <main class="scroll" id="scroll"><div id="view"></div></main>
 
     <nav class="tabbar" aria-label="Main" id="tabbar">
       <button data-act="tab:home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z"/><path d="M10 20v-6h4v6"/></svg>Home</button>

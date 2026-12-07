@@ -628,28 +628,7 @@ setInterval(() => {
 
 renderView();
 
-// Launch intro: the logo video plays over the launch colour, then the page pulls straight back into view, like the reference video (05. Loading Animation). The Android app's status bar follows along.
-(() => {
-  const intro = $('#intro'), vid = intro.querySelector('video'), view = $('#view'), app = window.VlexApp;
-  const onEnd = (el, f) => el.addEventListener('animationend', e => e.target === el && !e.pseudoElement && f());   // children's and ::before's own animations land here too
-  let done = false;
-  const go = () => {
-    if (done) return; done = true;
-    const sc = $('#scroll').getBoundingClientRect(), v = view.getBoundingClientRect();   // zoom about the screen's centre: the page moves straight away from the camera
-    view.style.transformOrigin = `${sc.left + sc.width / 2 - v.left}px ${sc.top + sc.height / 2 - v.top}px`;
-    view.classList.add('zoom-in'); intro.classList.add('out');
-    app?.statusBar('#777C7F', 500);                     // the home header's top
-    let settled = false;   // re-render at the end: Android WebView can leave the glass tiles half-drawn after scaling them
-    const settle = () => { if (settled) return; settled = true; view.classList.remove('zoom-in'); view.style.transformOrigin = ''; intro.remove(); $('#scroll').classList.remove('locked'); renderView(); };
-    onEnd(view, settle); setTimeout(settle, 1700);   // timer too, in case the WebView drops animationend
-  };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { intro.remove(); $('#scroll').classList.remove('locked'); app?.statusBar('#777C7F', 0); return; }
-  app?.statusBar('#949494', 350);                       // from the dark launch colour to the photo's top, with .intro::before
-  vid.addEventListener('ended', go); vid.addEventListener('error', go);
-  vid.play().catch(go);                                // autoplay refused (or a browser without transparent WebM): straight to the tiles
-  let wait = setTimeout(go, 2500);                     // video still not playing (slow network): don't keep the dashboard waiting
-  vid.addEventListener('playing', () => { clearTimeout(wait); wait = setTimeout(go, 4000); }, { once: true });
-})();
+window.VlexApp?.statusBar('#777C7F', 0);   // Android shell: status bar matches the home header's top
 
 window.__vlex = { S, ACT, MACHINES, alerts, stack };   // hook for the automated button test
 }
