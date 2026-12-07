@@ -322,6 +322,9 @@
   .field input:focus { border-color: var(--acc); }
   .remember { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; cursor: pointer; width: fit-content; }
   .remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--acc); cursor: pointer; }
+  .dbg { margin: 16px 4px 0; font-size: 12px; color: var(--muted); }   /* TEMPORARY sign-in diagnostics */
+  .dbg summary { cursor: pointer; padding: 8px 0; }
+  .dbg pre { white-space: pre-wrap; word-break: break-word; font: 11px/1.5 ui-monospace, Menlo, monospace; padding: 12px; border-radius: var(--r-in); background: rgb(0 0 0 / .35); user-select: text; -webkit-user-select: text; max-height: 50dvh; overflow: auto; }
   .auth-msg { font-size: 13px; color: var(--red); margin-top: 16px; }
   .auth-msg.ok { color: var(--green); }
   .auth-msg:empty { display: none; }

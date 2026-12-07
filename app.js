@@ -434,13 +434,22 @@ const REMEMBER = 'vlex-remember';
 const remembered = () => { try { return sessionStorage.getItem(REMEMBER) !== '0'; } catch { return true; } };
 const app = window.VlexApp?.getItem ? { getItem: k => window.VlexApp.getItem(k), setItem: (k, v) => window.VlexApp.setItem(k, v), removeItem: k => window.VlexApp.removeItem(k) } : null;
 const store = () => remembered() ? app || localStorage : sessionStorage;
+// TEMPORARY sign-in diagnostics: a short log kept across relaunches, shown under the sign-in form. Remove once remember me is confirmed on the phone.
+const DBG = 'vlex-debug', where = () => store() === app ? 'app' : store() === localStorage ? 'local' : 'session';
+const dbgRead = () => { try { return JSON.parse((app ? app.getItem(DBG) : localStorage.getItem(DBG)) || '[]'); } catch { return []; } };
+const dbg = m => { const s = JSON.stringify([...dbgRead(), new Date().toLocaleTimeString(LOCALE) + ' ' + m].slice(-60)); try { app ? app.setItem(DBG, s) : localStorage.setItem(DBG, s); } catch {} };
+const peek = (s, k) => { try { const v = s?.getItem(k); if (v == null) return `none (${v === null ? 'null' : typeof v})`; const j = JSON.parse(v); return 'yes, expires ' + new Date(j.expires_at * 1000).toLocaleTimeString(LOCALE); } catch (e) { return 'unreadable: ' + e.message; } };
 const authStore = {
   getItem: k => { try { return store().getItem(k); } catch { return null; } },
-  setItem: (k, v) => { try { store().setItem(k, v); } catch {} },   // token refreshes land in the same place as the sign-in
-  removeItem: k => { for (const s of [app, localStorage, sessionStorage]) try { s?.removeItem(k); } catch {} },
+  setItem: (k, v) => { try { store().setItem(k, v); dbg(`saved ${k.replace(/^sb-\w+-/, '')} -> ${where()}`); } catch (e) { dbg('save failed: ' + e.message); } },   // token refreshes land in the same place as the sign-in
+  removeItem: k => { dbg(`removed ${k.replace(/^sb-\w+-/, '')}`); for (const s of [app, localStorage, sessionStorage]) try { s?.removeItem(k); } catch {} },
 };
 const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase
-  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storage: authStore, persistSession: true } }) : null;
+  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { storage: authStore, persistSession: true,
+      debug: (m, ...a) => /error|remove|recover|refresh|lock/i.test(m) && dbg('supabase: ' + String(m).slice(0, 90) + (a.length ? ' ' + JSON.stringify(a).slice(0, 80) : '')) } }) : null;
+{ const k = sb && `sb-${new URL(CFG.supabaseUrl).hostname.split('.')[0]}-auth-token`;
+  dbg(`--- launch · app storage: ${app ? 'yes' : 'NO (old app or browser)'} · remember: ${remembered() ? 'on' : 'off'}`);
+  if (k) dbg(`stored session · app: ${app ? peek(app, k) : '-'} · local: ${peek(localStorage, k)} · session: ${peek(sessionStorage, k)}`); }
 const AUTH = {
   signin: ['Sign in', 'Vlex fleet dashboard', [['email', 'Email', 'email', 'email'], ['password', 'Password', 'password', 'current-password']], 'Sign in', ['reset', 'Forgot password']],
   reset: ['Reset password', 'We email you a link to set a new one', [['email', 'Email', 'email', 'email']], 'Send reset link', ['signin', 'Back to sign in']],
@@ -457,7 +466,8 @@ function loginPage() {
       <p class="auth-msg" role="alert">${why}</p>
       <div class="actions"><button class="btn primary" type="submit"${sb ? '' : ' disabled'}>${btn}</button></div>
       ${link ? `<button class="link" type="button" data-act="auth:${link[0]}">${link[1]}</button>` : ''}
-    </form></div>`;
+    </form>
+    <details class="dbg"><summary>Sign-in diagnostics</summary><pre>${esc(dbgRead().join('\n'))}</pre><button class="link" type="button" data-act="dbgcopy">Copy</button></details></div>`;
 }
 function showApp() {
   if (S.recovery) S.auth = 'newpass'; else if (S.auth === 'newpass') S.auth = 'signin';
@@ -479,6 +489,7 @@ document.addEventListener('submit', async e => {
     if (S.auth === 'signin') {
       try { f.elements.remember.checked ? sessionStorage.removeItem(REMEMBER) : sessionStorage.setItem(REMEMBER, '0'); } catch {}   // before signing in, so the session is saved in the right place
       ({ error } = await sb.auth.signInWithPassword({ email, password }));
+      dbg(`sign in (remember ${f.elements.remember.checked ? 'on' : 'off'}): ${error ? error.message : 'ok'}`);
     }
     else if (S.auth === 'reset') {
       ({ error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
@@ -492,6 +503,7 @@ document.addEventListener('submit', async e => {
   if (document.contains(btn)) { btn.disabled = false; btn.textContent = label; }   // signed in: showApp already replaced the form
 });
 sb?.auth.onAuthStateChange((event, session) => {
+  dbg(`event ${event} · ${session ? 'signed in, expires ' + new Date(session.expires_at * 1000).toLocaleTimeString(LOCALE) : 'no session'}`);
   if (event === 'PASSWORD_RECOVERY') S.recovery = true;
   const was = S.user?.id; S.user = session?.user ?? null;
   if (S.user?.id !== was) S.tab = 'home';
@@ -691,7 +703,8 @@ const ACT = {
   copy: () => copyText(reportText().map(([k, v]) => `${k}: ${v}`).join('\n')),
   close: () => closeSheet(),
   auth: mode => { S.auth = mode; showApp(); $('#auth input')?.focus(); },
-  signout: async () => { await sb?.auth.signOut(); toast('Signed out'); },
+  dbgcopy: () => copyText(dbgRead().join('\n')),
+  signout: async () => { dbg('sign out tapped'); await sb?.auth.signOut(); toast('Signed out'); },
 };
 
 document.addEventListener('click', e => {
