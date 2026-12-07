@@ -80,7 +80,8 @@
   .hb-bar { position: relative; z-index: 1; display: flex; align-items: flex-start; }
   .hb-bar .mark { width: 46px; height: 36px; }
 
-  .hb .avatar { width: 64px; height: 44px; border-radius: 999px; margin-left: auto; box-shadow: none; }
+  .hb .avatar { width: 64px; height: 44px; border-radius: 999px; margin-left: 8px; box-shadow: none; }
+  .hb-bar .icon-btn { margin-left: auto; }   /* search, next to the profile button */
   .greet { position: relative; z-index: 1; margin: 28px 0 0; }   /* keep .hb under 209px: machines.svg's backdrop ends there and must be clipped by the panel */
   .greet p { font-size: 30px; line-height: 1.05; letter-spacing: -.02em; }
   .greet p b { font-weight: 400; display: block; }
@@ -362,7 +363,7 @@
 
     <nav class="tabbar" aria-label="Main" id="tabbar">
       <button data-act="tab:home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z"/><path d="M10 20v-6h4v6"/></svg>Home</button>
-      <button data-act="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Search</button>
+      <button data-act="mview:list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 6.5h5v9H8zM16 7v3M9 18.5h6"/></svg>Machines</button>
       <button data-act="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Map</button>
       <button data-act="tab:alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg>Alerts</button>
     </nav>

@@ -214,7 +214,7 @@ function home() {
     : `<button class="w wide calm" data-act="tab:alerts">${head('Alerts', 'check')}<div class="w-big">All clear</div><div class="w-sub">All machines running smoothly</div></button>`;
   return `
   <section class="hb">
-    <div class="hb-bar">${LOGO}<button class="avatar" data-act="profile" aria-label="Profile">${initials()}</button></div>
+    <div class="hb-bar">${LOGO}<button class="icon-btn" data-act="search" aria-label="Search">${icon('search', 1.8)}</button><button class="avatar" data-act="profile" aria-label="Profile">${initials()}</button></div>
     <div class="hb-machines" aria-hidden="true"><img src="img/machines.svg" alt="" width="390" height="1164"></div>
     <div class="greet">
       <p class="display">${now.toLocaleDateString(LOCALE, { weekday: 'long' })}<b>${now.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}</b></p>
@@ -715,7 +715,7 @@ function renderView() {
   document.body.classList.toggle('linking', S.data === 'ready' && !MACHINES.length);   // no machines yet: only the link page, no tab bar
   $('#view').innerHTML = S.data !== 'ready' ? dataPage() : !MACHINES.length ? linkPage() : PAGES[S.tab]();
   $('#scroll').classList.toggle('flush', S.tab === 'home' && ready);
-  const cur = S.tab === 'machines' && S.mview === 'map' ? 'map' : 'tab:' + S.tab;
+  const cur = S.tab === 'machines' ? (S.mview === 'map' ? 'map' : 'mview:list') : 'tab:' + S.tab;
   document.querySelectorAll('#tabbar button').forEach(b => { const on = b.dataset.act === cur; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   $('#tabbar [data-act="tab:alerts"]').classList.toggle('dot', alerts().length > 0);
 }
@@ -744,6 +744,7 @@ function setTab(t, mview = S.mview) {
   stack.length = 0; S.tab = t; S.mview = mview; record();
   $('#scroll').scrollTop = 0; renderSheet(); renderView();
 }
+window.vlexBack = () => { if (scanStop) { scanStop(); return true; } if (depth() > 0) { history.back(); return true; } return false; };   // Android back button, see MainActivity
 addEventListener('popstate', () => {
   scanStop?.();   // back button closes the scanner
   const st = history.state || { tab: 'home', mview: S.mview, d: 0 }, pageChanged = st.tab !== S.tab || st.mview !== S.mview;
